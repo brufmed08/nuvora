@@ -24,14 +24,18 @@ import {
   textoOpcional,
   uuid,
 } from "./http.mts";
-import { FirmaInvalida } from "./pagos/proveedor.mts";
+import { FirmaInvalida, type ProveedorPago } from "./pagos/proveedor.mts";
 import {
   avisarActivacion,
   conceptoPlan,
   mensajeActivacion,
+  NOMBRES_PASARELA,
   nuevaActivacionPendiente,
   obtenerProveedor,
+  pasarelasDisponibles,
   procesarEvento,
+  proveedorDeAviso,
+  type Pasarela,
 } from "./pagos/servicio.mts";
 import { firmarSimulado, marcarOrdenPagada, urlsSimuladas } from "./pagos/simulado.mts";
 import { PLANES, esCiclo, esPlan, estadoEfectivo, extenderPeriodo, puedeEscribir, type Ciclo, type Plan } from "./planes.mts";
@@ -246,6 +250,7 @@ const config: Manejador = async ({ deps }) => {
   return json({
     soporte_llave_publica: llave,
     pagos_modo: deps.env("PAGOS_MODO") ?? "conekta",
+    pasarelas: pasarelasDisponibles(deps).map((id) => ({ id, nombre: NOMBRES_PASARELA[id], recurrente: id !== "mercadopago" })),
     ventas_abiertas: ventasAbiertas(deps),
     planes: Object.fromEntries(
       Object.entries(PLANES).map(([id, p]) => [id, { nombre: p.nombre, precios: p.precios, medicos: p.medicos, asistentes: p.asistentes, modulos: p.modulos }]),
@@ -295,7 +300,8 @@ const crearCheckout: Manejador = async ({ req, deps }) => {
     throw new ErrorHttp(503, "plataforma_no_lista", "Todavía no abrimos las inscripciones. Vuelve a intentar más tarde.");
   }
 
-  const proveedor = obtenerProveedor(deps, req);
+  const proveedor = obtenerProveedor(deps, req, cuerpo.pasarela);
+  exigirRecurrenteAdmitido(proveedor, recurrente);
   const monto = PLANES[plan].precios[ciclo];
   const token = nuevoToken();
   const solicitudId = randomUUID();
@@ -327,6 +333,12 @@ const crearCheckout: Manejador = async ({ req, deps }) => {
   await enCuentas(deps, (c) => c.query(`UPDATE solicitudes SET proveedor_orden = $2 WHERE id = $1`, [solicitudId, cobro.ordenId]));
   return json({ url: cobro.url }, 201);
 };
+
+function exigirRecurrenteAdmitido(proveedor: ProveedorPago, recurrente: boolean) {
+  if (recurrente && !proveedor.admiteRecurrente) {
+    throw new ErrorHttp(400, "recurrente_no_admitido", "Con Mercado Pago el pago es por periodo. Quita el cobro automático o elige tarjeta con Conekta.");
+  }
+}
 
 function limpiarFiscales(valor: unknown): string | null {
   if (!valor || typeof valor !== "object") return null;
@@ -386,9 +398,9 @@ const registrarFundador: Manejador = async ({ req, deps }) => {
   return json({ ok: true }, 201);
 };
 
-const webhookPago: Manejador = async ({ req, deps }) => {
+const avisoDePasarela = (pasarela: Pasarela): Manejador => async ({ req, deps }) => {
   const cuerpo = await req.text();
-  const proveedor = obtenerProveedor(deps, req);
+  const proveedor = proveedorDeAviso(deps, req, pasarela);
   let evento;
   try {
     evento = proveedor.leerEvento(cuerpo, req.headers);
@@ -972,7 +984,8 @@ const renovarCuenta: Manejador = async (ctx) => {
   const ciclo = (cuerpo.ciclo ?? sesion.consultorio.ciclo) as Ciclo;
   if (!esPlan(plan) || !esCiclo(ciclo)) throw new ErrorHttp(400, "dato_invalido", "Elige un plan y un periodo válidos.");
   const recurrente = cuerpo.recurrente === true;
-  const proveedor = obtenerProveedor(ctx.deps, ctx.req);
+  const proveedor = obtenerProveedor(ctx.deps, ctx.req, cuerpo.pasarela);
+  exigirRecurrenteAdmitido(proveedor, recurrente);
   const monto = PLANES[plan].precios[ciclo];
   const token = nuevoToken();
   const solicitudId = randomUUID();
@@ -1028,6 +1041,18 @@ async function leerSoporte(ctx: Contexto): Promise<SesionSoporte> {
   };
 }
 
+/** La cuenta maestra (dueño de NUVORA). Solo este correo puede instalar el panel de soporte. */
+export const CORREO_DUENO_POR_DEFECTO = "brufmed@gmail.com";
+
+function correoDueno(deps: Dependencias): string {
+  return (deps.env("DUENO_EMAIL") || CORREO_DUENO_POR_DEFECTO).trim().toLowerCase();
+}
+
+const estadoInstalacion: Manejador = async ({ deps }) => {
+  const { rows } = await enCuentas(deps, (c) => c.query(`SELECT count(*)::int AS n FROM soporte_usuarios`));
+  return json({ instalado: rows[0].n > 0, correo_dueno: correoDueno(deps) });
+};
+
 const instalarSoporte: Manejador = async ({ req, deps }) => {
   const esperado = deps.env("SOPORTE_TOKEN_INSTALACION");
   const cuerpo = await leerCuerpo(req);
@@ -1035,6 +1060,9 @@ const instalarSoporte: Manejador = async ({ req, deps }) => {
     throw new ErrorHttp(403, "token_invalido", "El token de instalación no es válido.");
   }
   const correo = validarEmail(cuerpo.email);
+  if (correo !== correoDueno(deps)) {
+    throw new ErrorHttp(403, "no_es_dueno", "La cuenta maestra solo puede crearse con el correo del dueño de NUVORA.");
+  }
   const nombre = texto(cuerpo.nombre, "Nombre", { max: 160 });
   const kdfSal = sobre(cuerpo.kdf_sal, "kdf_sal", 64);
   const kdfIter = entero(cuerpo.kdf_iter, "kdf_iter", 100_000, 10_000_000);
@@ -1048,8 +1076,9 @@ const instalarSoporte: Manejador = async ({ req, deps }) => {
     if (rows[0].n > 0) throw new ErrorHttp(409, "ya_instalado", "El panel de soporte ya está instalado.");
     await c.query(`INSERT INTO plataforma (clave, valor) VALUES ('soporte_llave_publica', $1)`, [llavePublica]);
     await c.query(
-      `INSERT INTO soporte_usuarios (email, nombre, rol, kdf_sal, kdf_iter, auth_hash, llave_envuelta, totp_cifrado)
-       VALUES ($1, $2, 'administrador', $3, $4, $5, $6, $7)`,
+      // La primera contraseña la genera el sistema; al entrar por primera vez se pide cambiarla.
+      `INSERT INTO soporte_usuarios (email, nombre, rol, kdf_sal, kdf_iter, auth_hash, llave_envuelta, totp_cifrado, debe_cambiar)
+       VALUES ($1, $2, 'administrador', $3, $4, $5, $6, $7, true)`,
       [correo, nombre, kdfSal, kdfIter, authHash, llaveEnvuelta, cifrarServidor(secretoServidor(deps), secreto)],
     );
   });
@@ -1520,7 +1549,8 @@ const RUTAS: Ruta[] = [
   ruta("POST", "/api/fundadores", registrarFundador),
   ruta("POST", "/api/checkout", crearCheckout),
   ruta("GET", "/api/checkout/estado", estadoCheckout),
-  ruta("POST", "/api/webhooks/pago", webhookPago),
+  ruta("POST", "/api/webhooks/pago", avisoDePasarela("conekta")),
+  ruta("POST", "/api/webhooks/mercadopago", avisoDePasarela("mercadopago")),
   ruta("POST", "/api/activacion/reenviar", reenviarActivacion),
   ruta("GET", "/api/activacion/:token", leerActivacion),
   ruta("POST", "/api/activacion/:token", completarActivacion),
@@ -1549,6 +1579,7 @@ const RUTAS: Ruta[] = [
   ruta("GET", "/api/bitacora", leerBitacora),
   ruta("GET", "/api/cuenta", leerCuenta),
   ruta("POST", "/api/cuenta/renovar", renovarCuenta),
+  ruta("GET", "/api/soporte/instalacion", estadoInstalacion),
   ruta("POST", "/api/soporte/instalar", instalarSoporte),
   ruta("POST", "/api/soporte/parametros", parametrosSoporte),
   ruta("POST", "/api/soporte/entrar", entrarSoporte),
@@ -1586,7 +1617,7 @@ async function verificarRoles(deps: Dependencias) {
 }
 
 function origenPermitido(req: Request, deps: Dependencias, url: URL): boolean {
-  if (req.method === "GET" || url.pathname === "/api/webhooks/pago") return true;
+  if (req.method === "GET" || url.pathname.startsWith("/api/webhooks/")) return true;
   const origen = req.headers.get("origin");
   if (!origen) return true; // Sin navegador de por medio; las cookies son SameSite=Strict.
   const permitido = deps.env("URL_BASE")?.replace(/\/$/, "") ?? `${url.protocol}//${url.host}`;

@@ -1,6 +1,6 @@
 // Página de venta: pestañas del ejemplo, precios y formulario de contratación.
 import { api, esDemo } from "./api.js";
-import { pesos } from "./util.js";
+import { pesos, prepararPasarelas } from "./util.js";
 
 const PRECIOS_INICIALES = {
   esencial: { nombre: "Esencial", precios: { mensual: 34900, anual: 349000 } },
@@ -76,6 +76,7 @@ export async function iniciarLanding(raiz = document) {
     const config = await api("GET", "/api/config");
     if (config?.planes) planes = config.planes;
     pintarPrecios();
+    prepararPasarelas(raiz.querySelector("#compra-pasarela"), raiz.querySelector("#compra-recurrente"), config?.pasarelas);
     if (config?.ventas_abiertas === false) cerrarVentas(raiz);
   } catch {
     // Los precios iniciales del HTML siguen visibles.
@@ -119,6 +120,7 @@ export async function iniciarLanding(raiz = document) {
         telefono: e.telefono.value,
         origen: e.origen.value || origenEnlace(),
         recurrente: e.recurrente.checked,
+        pasarela: e.pasarela.value || undefined,
         acepto_terminos: e.acepto.checked,
       });
       location.href = url;

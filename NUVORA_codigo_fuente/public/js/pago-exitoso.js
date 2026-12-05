@@ -3,7 +3,8 @@ import { api } from "./api.js";
 import { h, pintar } from "./util.js";
 
 const zona = document.getElementById("resultado");
-const [solicitud, token] = location.hash.slice(1).split(".");
+// Mercado Pago puede añadir sus propios parámetros (?collection_id=…) al regresar; se ignoran.
+const [solicitud, token] = location.hash.slice(1).split(/[?&]/)[0].split(".");
 const INTENTOS = 40;
 
 async function revisar(intento = 0) {

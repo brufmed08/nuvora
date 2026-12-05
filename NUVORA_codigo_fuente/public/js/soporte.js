@@ -74,25 +74,25 @@ function vistaEntrar(aviso) {
   });
 }
 
-function vistaInstalar() {
+async function vistaInstalar() {
+  const info = await api("GET", "/api/soporte/instalacion").catch(() => ({ instalado: false, correo_dueno: "" }));
+  if (info.instalado) return vistaEntrar("La cuenta maestra ya existe. Entra con tu correo, tu contraseña y tu código.");
   pintar(
     estado.raiz,
     pantalla(
-      "Instalar el panel de soporte",
-      h`<p class="tenue">Solo se hace una vez, antes de abrir inscripciones. Tu navegador genera la llave con la que se sellan los nombres.</p>
+      "Crear la cuenta maestra",
+      h`<p class="tenue">Solo se hace una vez, antes de abrir inscripciones. El sistema genera tu primera contraseña y tu navegador genera la llave con la que se sellan los nombres.</p>
       <form id="f-instalar" class="pila">
         <label class="campo">Token de instalación<input id="instalar-token" name="token" type="password" required></label>
-        <label class="campo">Tu nombre<input id="instalar-nombre" name="nombre" required></label>
-        <label class="campo">Correo<input id="instalar-correo" name="email" type="email" required></label>
-        <label class="campo">Contraseña, al menos 12 caracteres<input id="instalar-contrasena" name="contrasena" type="password" autocomplete="new-password" required minlength="12"></label>
+        <label class="campo">Tu nombre<input id="instalar-nombre" name="nombre" value="Dr. Bruno Fernández Medina" required></label>
+        <label class="campo">Usuario (correo del dueño)<input id="instalar-correo" name="email" type="email" value="${info.correo_dueno}" readonly required></label>
         <p class="error" data-error role="alert"></p>
-        <button class="boton" type="submit">Instalar</button>
+        <button class="boton" type="submit">Crear cuenta y generar mi primera contraseña</button>
       </form>`,
     ),
   );
-  alEnviar("#f-instalar", async ({ token, nombre, email, contrasena }) => {
-    const problema = validarContrasena(contrasena);
-    if (problema) throw new Error(problema);
+  alEnviar("#f-instalar", async ({ token, nombre, email }) => {
+    const contrasena = contrasenaTemporal();
     const par = await cripto.nuevoParSoporte();
     const sal = cripto.nuevaSal();
     const d = await cripto.derivarDeContrasena(contrasena, sal);
@@ -109,10 +109,14 @@ function vistaInstalar() {
     pintar(
       estado.raiz,
       pantalla(
-        "Configura tu segundo factor",
-        h`<p>Agrega este secreto a tu app autenticadora. Solo se muestra una vez.</p>
-        <div class="codigo-recuperacion" id="totp-secreto">${r.totp_secreto}</div>
-        <p class="aviso">Si pierdes esta contraseña, nadie podrá volver a abrir los nombres sellados. Crea un segundo administrador pronto.</p>
+        "Tu cuenta maestra está lista",
+        h`<p>Guarda estos datos. La contraseña y el secreto solo se muestran una vez.</p>
+        <div class="pila">
+          <div><div class="tenue chico">Usuario</div><strong id="dueno-usuario">${email}</strong></div>
+          <div><div class="tenue chico">Primera contraseña</div><div class="codigo-recuperacion" id="dueno-contrasena">${contrasena}</div></div>
+          <div><div class="tenue chico">Secreto para tu app autenticadora (Google Authenticator, Authy…)</div><div class="codigo-recuperacion" id="totp-secreto">${r.totp_secreto}</div></div>
+        </div>
+        <p class="aviso">Al entrar por primera vez te pediremos cambiar esta contraseña por una tuya. Si pierdes tu contraseña, nadie podrá volver a abrir los nombres sellados: crea un segundo administrador pronto.</p>
         <a class="boton" href="/soporte.html">Ya lo guardé, entrar</a>`,
       ),
     );

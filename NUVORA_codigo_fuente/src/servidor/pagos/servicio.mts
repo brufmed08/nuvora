@@ -6,6 +6,7 @@ import { ErrorHttp } from "../http.mts";
 import { PLANES, extenderPeriodo, type Ciclo, type Plan } from "../planes.mts";
 import { nuevoToken, sha256 } from "../seguridad.mts";
 import { crearConekta } from "./conekta.mts";
+import { crearMercadoPago } from "./mercadopago.mts";
 import type { EventoPago, ProveedorPago } from "./proveedor.mts";
 import { crearSimulado } from "./simulado.mts";
 
@@ -13,26 +14,80 @@ const DIAS_ACTIVACION = 14;
 
 let simulado: ProveedorPago | null = null;
 
-export function obtenerProveedor(deps: Dependencias, req: Request): ProveedorPago {
-  const modo = deps.env("PAGOS_MODO") ?? "conekta";
-  if (modo === "simulado") {
+export type Pasarela = "conekta" | "mercadopago" | "simulado";
+
+export const NOMBRES_PASARELA: Record<Pasarela, string> = {
+  conekta: "Tarjeta, OXXO o SPEI (Conekta)",
+  mercadopago: "Mercado Pago",
+  simulado: "Pasarela simulada",
+};
+
+function esModoSimulado(deps: Dependencias): boolean {
+  return (deps.env("PAGOS_MODO") ?? "conekta") === "simulado";
+}
+
+/**
+ * Pasarelas que ya tienen sus llaves. La primera es la que se usa si la persona no elige.
+ * PAGOS_MODO=mercadopago pone a Mercado Pago primero; si no, va primero Conekta.
+ */
+export function pasarelasDisponibles(deps: Dependencias): Pasarela[] {
+  if (esModoSimulado(deps)) return ["simulado"];
+  const lista: Pasarela[] = [];
+  if (deps.env("CONEKTA_LLAVE_PRIVADA") && deps.env("CONEKTA_LLAVE_WEBHOOK")) lista.push("conekta");
+  if (deps.env("MERCADOPAGO_ACCESS_TOKEN") && deps.env("MERCADOPAGO_SECRETO_WEBHOOK")) lista.push("mercadopago");
+  if (deps.env("PAGOS_MODO") === "mercadopago" && lista[0] === "conekta" && lista.includes("mercadopago")) lista.reverse();
+  return lista;
+}
+
+/**
+ * Devuelve la pasarela pedida, o la principal si no se pide ninguna. Con PAGOS_MODO=simulado solo existe la
+ * simulada, que se niega a correr en producción.
+ */
+export function obtenerProveedor(deps: Dependencias, req: Request, pedida?: unknown): ProveedorPago {
+  if (esModoSimulado(deps)) {
     if (deps.entorno === "production") {
       throw new Error("La pasarela simulada no puede usarse en producción.");
     }
     simulado ??= crearSimulado(deps.env("SIMULADOR_SECRETO") ?? "secreto-de-desarrollo", () => urlBase(deps, req));
     return simulado;
   }
-  const llavePrivada = deps.env("CONEKTA_LLAVE_PRIVADA");
-  const llaveWebhook = deps.env("CONEKTA_LLAVE_WEBHOOK");
-  if (!llavePrivada || !llaveWebhook) {
+  const disponibles = pasarelasDisponibles(deps);
+  if (!disponibles.length) {
     throw new ErrorHttp(503, "pagos_no_configurados", "Los pagos todavía no están disponibles.");
   }
+  let nombre = disponibles[0];
+  if (pedida !== undefined && pedida !== null && pedida !== "") {
+    if (!disponibles.includes(pedida as Pasarela)) {
+      throw new ErrorHttp(400, "pasarela_no_disponible", "Ese método de pago no está disponible. Elige otro.");
+    }
+    nombre = pedida as Pasarela;
+  }
+  return crearPasarela(deps, nombre);
+}
+
+function crearPasarela(deps: Dependencias, nombre: Pasarela): ProveedorPago {
+  if (nombre === "mercadopago") {
+    return crearMercadoPago({
+      tokenAcceso: deps.env("MERCADOPAGO_ACCESS_TOKEN")!,
+      secretoWebhook: deps.env("MERCADOPAGO_SECRETO_WEBHOOK")!,
+      fetch: deps.fetch,
+    });
+  }
   return crearConekta({
-    llavePrivada,
-    llaveWebhook: llaveWebhook.replace(/\\n/g, "\n"),
+    llavePrivada: deps.env("CONEKTA_LLAVE_PRIVADA")!,
+    llaveWebhook: deps.env("CONEKTA_LLAVE_WEBHOOK")!.replace(/\\n/g, "\n"),
     planes: (plan: Plan, ciclo: Ciclo) => deps.env(`CONEKTA_PLAN_${plan.toUpperCase()}_${ciclo.toUpperCase()}`),
     fetch: deps.fetch,
   });
+}
+
+/** Para los avisos: cada pasarela llega a su propia dirección y solo se acepta si está configurada. */
+export function proveedorDeAviso(deps: Dependencias, req: Request, nombre: Pasarela): ProveedorPago {
+  if (esModoSimulado(deps)) return obtenerProveedor(deps, req);
+  if (!pasarelasDisponibles(deps).includes(nombre)) {
+    throw new ErrorHttp(404, "no_encontrado", "No encontrado.");
+  }
+  return crearPasarela(deps, nombre);
 }
 
 export function conceptoPlan(plan: Plan, ciclo: Ciclo): string {

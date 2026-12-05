@@ -149,3 +149,32 @@ export function validarContrasena(contrasena, confirmacion) {
   if (/^(.)\1+$/.test(contrasena)) return "Esa contraseña es demasiado fácil de adivinar.";
   return null;
 }
+
+/**
+ * Llena el selector de método de pago con las pasarelas que ofrece el servidor. Con una sola, se oculta.
+ * Si la elegida no admite cobro automático (Mercado Pago), se desmarca y bloquea esa casilla.
+ */
+export function prepararPasarelas(selector, recurrente, pasarelas = []) {
+  if (!selector) return;
+  const campo = selector.closest("label") ?? selector;
+  selector.replaceChildren(
+    ...pasarelas.map((p) => {
+      const opcion = document.createElement("option");
+      opcion.value = p.id;
+      opcion.textContent = p.nombre;
+      opcion.dataset.recurrente = String(p.recurrente);
+      return opcion;
+    }),
+  );
+  campo.hidden = pasarelas.length < 2;
+  const actualizar = () => {
+    if (!recurrente) return;
+    const admite = selector.selectedOptions[0]?.dataset.recurrente !== "false";
+    recurrente.disabled = !admite;
+    if (!admite) recurrente.checked = false;
+    const etiqueta = recurrente.closest("label");
+    if (etiqueta) etiqueta.title = admite ? "" : "Con Mercado Pago pagas cada periodo; el cobro automático es con tarjeta en Conekta.";
+  };
+  selector.addEventListener("change", actualizar);
+  actualizar();
+}

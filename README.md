@@ -2,7 +2,7 @@
 
 Expediente clínico electrónico por consultorio, de NUVORA Health Technologies. El contenido clínico se cifra en el navegador: ni soporte ni el servidor pueden leerlo. Soporte solo ve el nombre del paciente, su última consulta y su última receta.
 
-**Estado:** probado en un entorno local. No se ha desplegado, no se ha probado con Conekta real y no ha pasado revisión legal ni prueba de seguridad externa. No guardes pacientes reales hasta terminar la lista de abajo.
+**Estado:** probado en un entorno local. No se ha desplegado, no se ha probado con Conekta ni Mercado Pago reales y no ha pasado revisión legal ni prueba de seguridad externa. No guardes pacientes reales hasta terminar la lista de abajo.
 
 ## Antes de recibir pacientes reales
 
@@ -11,7 +11,7 @@ Expediente clínico electrónico por consultorio, de NUVORA Health Technologies.
 3. Pedir a la OMS permiso de uso comercial de las tablas de crecimiento.
 4. Hacer una prueba de seguridad externa y corregir lo que encuentre.
 5. Activar el segundo factor obligatorio en el equipo de Netlify.
-6. Probar Conekta en modo de prueba y luego con tarjetas reales, incluidas Toka y Broxel.
+6. Probar Conekta y Mercado Pago en modo de prueba y luego con pagos reales, incluidas tarjetas Toka y Broxel.
 7. Hasta entonces, deja sin definir `VENTAS_ABIERTAS`. La página solo ofrecerá la lista de fundadores.
 
 ## Cómo está organizado
@@ -33,11 +33,11 @@ Requiere Node 20.12 o más reciente y Postgres. El dueño de la base debe poder 
 ```bash
 npm ci
 createdb sigilo_dev
-psql sigilo_dev -f netlify/database/migrations/20261102120000_esquema_inicial.sql
+for m in netlify/database/migrations/*.sql; do psql sigilo_dev -f "$m"; done
 SIGILO_DB_URL=postgres://usuario:clave@127.0.0.1:5432/sigilo_dev PUERTO=8899 npx tsx scripts/servidor-local.mts
 ```
 
-Abre `http://localhost:8899`. Este servidor usa la pasarela simulada, así que no hace cobros. Para instalar el panel de soporte, abre `/soporte.html#instalar` con el token `token-local`.
+Abre `http://localhost:8899`. Este servidor usa la pasarela simulada, así que no hace cobros. Para crear la cuenta maestra, abre `/soporte.html#instalar` con el token `token-local`. En local el dueño también es `brufmed@gmail.com`, salvo que definas `DUENO_EMAIL` al arrancar el servidor.
 
 ## Pruebas
 
@@ -57,12 +57,13 @@ La prueba en navegador usa Playwright, que no está en `package.json`: instálal
 2. Activa Netlify Database. Las migraciones de `netlify/database/migrations/` se aplican al desplegar.
 3. Define las variables de abajo.
 4. Despliega primero una versión de prueba. Las versiones de prueba pueden tener acceso a datos, así que no las compartas una vez que haya información real.
-5. Abre `/soporte.html#instalar`, escribe `SOPORTE_TOKEN_INSTALACION`, y guarda la contraseña y el segundo factor. Si se pierde esa contraseña, soporte ya no puede abrir los nombres.
+5. Crea la cuenta maestra (ver abajo) y guarda tu primera contraseña y el segundo factor.
 6. Borra `SOPORTE_TOKEN_INSTALACION` al terminar.
 7. En Conekta, registra el webhook `https://TU-DOMINIO/api/webhooks/pago` con los eventos `order.paid`, `subscription.paid`, `subscription.payment_failed` y `subscription.canceled`. Copia su llave pública a `CONEKTA_LLAVE_WEBHOOK`.
 8. Crea en Conekta los planes para cobro automático: uno por plan y periodo.
-9. Compra con tarjetas de prueba, activa una cuenta y revisa los correos.
-10. Cuando todo lo anterior esté listo, define `VENTAS_ABIERTAS=si`.
+9. Si vas a cobrar también con Mercado Pago, configúralo (ver abajo).
+10. Compra con tarjetas de prueba, activa una cuenta y revisa los correos.
+11. Cuando todo lo anterior esté listo, define `VENTAS_ABIERTAS=si`.
 
 ### Variables
 
@@ -70,14 +71,40 @@ La prueba en navegador usa Playwright, que no está en `package.json`: instálal
 |---|---|---|
 | `SERVIDOR_CLAVE` | Cifra los secretos del segundo factor | Al menos 32 caracteres: `openssl rand -base64 48`. Márcala como secreta y no la cambies |
 | `SOPORTE_TOKEN_INSTALACION` | Permite instalar el panel una vez | `openssl rand -hex 32`. Se borra después |
-| `PAGOS_MODO` | Elige la pasarela | `conekta`. `simulado` se niega a correr en producción |
+| `PAGOS_MODO` | Pasarela principal | `conekta` (por omisión) o `mercadopago`. Se ofrecen todas las que tengan sus llaves; esta va primero. `simulado` se niega a correr en producción |
+| `DUENO_EMAIL` | Usuario de la cuenta maestra | Opcional. Por omisión `brufmed@gmail.com` |
 | `VENTAS_ABIERTAS` | Abre las ventas | `si`. Sin ella, solo funciona la lista de fundadores |
 | `CONEKTA_LLAVE_PRIVADA` | Crea órdenes | Llave privada de Conekta |
 | `CONEKTA_LLAVE_WEBHOOK` | Verifica los avisos | Llave pública de firma; los saltos de línea pueden ir como `\n` |
 | `CONEKTA_PLAN_<PLAN>_<PERIODO>` | Cobro automático | Por ejemplo `CONEKTA_PLAN_PROFESIONAL_MENSUAL`. `<PLAN>`: `ESENCIAL`, `PROFESIONAL` o `CLINICA`. `<PERIODO>`: `MENSUAL` o `ANUAL` |
+| `MERCADOPAGO_ACCESS_TOKEN` | Crea los cobros de Mercado Pago | Access Token de producción (`APP_USR-…`); para probar, el de prueba |
+| `MERCADOPAGO_SECRETO_WEBHOOK` | Verifica los avisos de Mercado Pago | Clave secreta que muestra Mercado Pago al configurar Webhooks |
 | `RESEND_API_KEY` | Envía correos | Llave de Resend |
 | `CORREO_REMITENTE` | Remitente de los correos | `NUVORA <acceso@tu-dominio>`, con el dominio verificado |
 | `URL_BASE` | Enlaces y origen permitido | `https://tu-dominio`, sin diagonal final |
+
+## Cuenta maestra (dueño)
+
+La cuenta maestra es el administrador de soporte: genera códigos de prueba, autoriza solicitudes y ve métricas. Solo puede crearse con el correo del dueño, `brufmed@gmail.com` (cámbialo con `DUENO_EMAIL`).
+
+1. Define `SOPORTE_TOKEN_INSTALACION` en Netlify y despliega.
+2. Abre `/soporte.html#instalar`. El usuario ya viene puesto.
+3. Escribe el token y pulsa **Crear cuenta y generar mi primera contraseña**. El sistema muestra tu usuario, tu primera contraseña y el secreto para tu app autenticadora (Google Authenticator, Authy…). Solo se muestran una vez.
+4. Entra en `/soporte.html` o `/maestro` con tu correo, esa contraseña y el código de la app. La primera vez te pide crear una contraseña tuya.
+5. Borra `SOPORTE_TOKEN_INSTALACION`.
+
+La contraseña se genera en tu navegador: el servidor nunca la ve. Si la pierdes, nadie puede volver a abrir los nombres sellados, así que crea pronto un segundo administrador.
+
+## Mercado Pago
+
+Se ofrece junto a Conekta: quien compra elige el método de pago. Usa Checkout Pro, así que acepta tarjeta, efectivo en tiendas y saldo de Mercado Pago. Solo cobra por periodo: el cobro automático con tarjeta sigue siendo con Conekta. Para usar solo Mercado Pago, no definas las llaves de Conekta.
+
+1. En [Tus integraciones](https://www.mercadopago.com.mx/developers/panel/app) crea una aplicación de Checkout Pro.
+2. Copia el Access Token a `MERCADOPAGO_ACCESS_TOKEN`.
+3. En **Webhooks**, registra `https://TU-DOMINIO/api/webhooks/mercadopago` con el evento **Pagos**. Copia la clave secreta a `MERCADOPAGO_SECRETO_WEBHOOK`.
+4. Prueba primero con las credenciales y los usuarios de prueba de Mercado Pago.
+
+El servidor solo da acceso después de volver a consultar el pago a Mercado Pago y comprobar que está aprobado, por el monto y la moneda pedidos.
 
 ## Lista de fundadores y origen de las ventas
 

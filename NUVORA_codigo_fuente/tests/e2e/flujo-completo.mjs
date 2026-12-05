@@ -16,7 +16,8 @@ mkdirSync(SALIDA, { recursive: true });
 const sufijo = Date.now();
 const DOCTORA = { correo: `dra.${sufijo}@ejemplo.test`, contrasena: "una frase larga de prueba 1", consultorio: "Pediatría Sol" };
 const OTRO = { correo: `dr.${sufijo}@ejemplo.test`, contrasena: "otra frase larga de prueba 2", consultorio: "Clínica Luna" };
-const SOPORTE = { correo: `soporte.${sufijo}@ejemplo.test`, contrasena: "frase larga del agente 3" };
+// La cuenta maestra solo puede ser del dueño; el sistema genera la primera contraseña.
+const SOPORTE = { correo: process.env.DUENO_EMAIL ?? "brufmed@gmail.com", contrasena: "frase larga del agente 3", primera: "" };
 const PACIENTE = { nombres: "Valeria", apellido1: "Mendoza", apellido2: "Ruiz" };
 const DIAGNOSTICO = "Faringoamigdalitis aguda de prueba";
 
@@ -132,13 +133,14 @@ try {
   const paginaSoporte = await nuevaPagina();
   await paginaSoporte.goto(`${BASE}/soporte.html#instalar`);
   await paginaSoporte.fill("#instalar-token", "token-local");
+  comprobar((await paginaSoporte.inputValue("#instalar-correo")) === SOPORTE.correo, "el usuario es el correo del dueño");
   await paginaSoporte.fill("#instalar-nombre", "Agente Prueba");
-  await paginaSoporte.fill("#instalar-correo", SOPORTE.correo);
-  await paginaSoporte.fill("#instalar-contrasena", SOPORTE.contrasena);
   await paginaSoporte.click('#f-instalar button[type="submit"]');
   await paginaSoporte.waitForSelector("#totp-secreto");
   const secreto = await paginaSoporte.textContent("#totp-secreto");
   comprobar(secreto.length >= 16, "se generó el secreto del segundo factor");
+  SOPORTE.primera = (await paginaSoporte.textContent("#dueno-contrasena")).trim();
+  comprobar(SOPORTE.primera.length >= 12, "el sistema generó la primera contraseña");
 
   console.log("Página de venta");
   const pagina = await nuevaPagina();
@@ -295,9 +297,14 @@ try {
   console.log("Panel de soporte");
   await paginaSoporte.goto(`${BASE}/soporte.html`);
   await paginaSoporte.fill("#soporte-correo", SOPORTE.correo);
-  await paginaSoporte.fill("#soporte-contrasena", SOPORTE.contrasena);
+  await paginaSoporte.fill("#soporte-contrasena", SOPORTE.primera);
   await paginaSoporte.fill("#soporte-totp", totp(secreto));
   await paginaSoporte.click('#f-soporte button[type="submit"]');
+  await paginaSoporte.waitForSelector("#f-cambiar-soporte");
+  comprobar(true, "con la primera contraseña se pide crear una propia");
+  await paginaSoporte.fill('#f-cambiar-soporte [name="actual"]', SOPORTE.primera);
+  await paginaSoporte.fill('#f-cambiar-soporte [name="nueva"]', SOPORTE.contrasena);
+  await paginaSoporte.click('#f-cambiar-soporte button[type="submit"]');
   await paginaSoporte.waitForSelector("#buscar-consultorio");
   await paginaSoporte.screenshot({ path: join(SALIDA, "11-soporte-consultorios.png"), fullPage: true });
   await paginaSoporte.fill("#buscar-consultorio", DOCTORA.consultorio);

@@ -25,6 +25,7 @@ export function marcarOrdenPagada(ordenId: string, metodo = "card"): OrdenSimula
 export function crearSimulado(secreto: string, urlBase: () => string): ProveedorPago {
   return {
     nombre: "simulado",
+    admiteRecurrente: true,
 
     async crearCobro(datos: DatosCobro) {
       const ordenId = `sim_${randomUUID()}`;
