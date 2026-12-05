@@ -37,6 +37,7 @@ export function crearConekta(config: ConfiguracionConekta): ProveedorPago {
 
   return {
     nombre: "conekta",
+    admiteRecurrente: true,
 
     async crearCobro(datos: DatosCobro) {
       const checkout: Record<string, unknown> = {

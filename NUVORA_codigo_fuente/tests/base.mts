@@ -20,10 +20,11 @@ export async function crearEntorno(extra: Record<string, string> = {}, opciones:
   const url = new URL(ADMIN);
   url.pathname = `/${nombre}`;
   const pool = new pg.Pool({ connectionString: url.toString(), max: 8 });
-  // Las migraciones viven en la raíz del repositorio, una carpeta por versión, como las lee Netlify.
-  const MIGRACIONES = "../netlify/database/migrations";
+  // Netlify acepta las dos formas: un archivo .sql por versión, o una carpeta por versión con migration.sql.
+  const MIGRACIONES = "netlify/database/migrations";
   for (const version of readdirSync(MIGRACIONES).sort()) {
-    await pool.query(readFileSync(`${MIGRACIONES}/${version}/migration.sql`, "utf8"));
+    const ruta = version.endsWith(".sql") ? `${MIGRACIONES}/${version}` : `${MIGRACIONES}/${version}/migration.sql`;
+    await pool.query(readFileSync(ruta, "utf8"));
   }
   reiniciarVerificacionParaPruebas();
 
@@ -32,6 +33,7 @@ export async function crearEntorno(extra: Record<string, string> = {}, opciones:
   const variables: Record<string, string> = {
     SERVIDOR_CLAVE: "clave-de-pruebas-de-al-menos-32-caracteres",
     SOPORTE_TOKEN_INSTALACION: "token-instalacion",
+    DUENO_EMAIL: "soporte@sigilo.test",
     PAGOS_MODO: "simulado",
     SIMULADOR_SECRETO: "secreto-simulador",
     ...extra,

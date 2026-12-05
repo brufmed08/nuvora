@@ -15,6 +15,7 @@ import {
   h,
   pesos,
   pintar,
+  prepararPasarelas,
   reducirImagen,
   validarContrasena,
 } from "./util.js";
@@ -1082,12 +1083,27 @@ function mostrarTemporal(nombre, temporal) {
   );
 }
 
-const ETIQUETAS_METODO = { card: "Tarjeta", credit: "Tarjeta de crédito", debit: "Tarjeta de débito", cash: "Efectivo", cash_payment: "Efectivo", bank_transfer: "SPEI", spei: "SPEI" };
+const ETIQUETAS_METODO = {
+  card: "Tarjeta",
+  credit: "Tarjeta de crédito",
+  debit: "Tarjeta de débito",
+  cash: "Efectivo",
+  cash_payment: "Efectivo",
+  bank_transfer: "SPEI",
+  spei: "SPEI",
+  // Mercado Pago
+  credit_card: "Tarjeta de crédito (Mercado Pago)",
+  debit_card: "Tarjeta de débito (Mercado Pago)",
+  prepaid_card: "Tarjeta prepagada (Mercado Pago)",
+  ticket: "Efectivo (Mercado Pago)",
+  atm: "Efectivo (Mercado Pago)",
+  account_money: "Saldo de Mercado Pago",
+};
 
 async function vistaCuenta() {
   const { consultorio, pagos } = await api("GET", "/api/cuenta");
   estado.sesion.consultorio = consultorio;
-  const { planes } = await api("GET", "/api/config");
+  const { planes, pasarelas } = await api("GET", "/api/config");
   pintar(
     estado.raiz,
     marco(h`${pestanasAjustes("ajustes-cuenta")}
@@ -1104,6 +1120,7 @@ async function vistaCuenta() {
             <option value="anual" ${consultorio.ciclo === "anual" ? crudo("selected") : ""}>Anual, dos meses gratis</option>
           </select></label>
         </div>
+        <label class="campo" hidden>Método de pago<select id="renovar-pasarela" name="pasarela"></select></label>
         <label class="fila chico"><input id="renovar-recurrente" name="recurrente" type="checkbox"> Cobrar automáticamente con mi tarjeta cada periodo</label>
         <p class="error" data-error role="alert"></p>
         <div><button class="boton" type="submit">Ir a pagar</button></div>
@@ -1116,8 +1133,9 @@ async function vistaCuenta() {
           : h`<p class="tenue">Aún no hay pagos registrados.</p>`}
       </div>`),
   );
+  prepararPasarelas(estado.raiz.querySelector("#renovar-pasarela"), estado.raiz.querySelector("#renovar-recurrente"), pasarelas);
   alEnviar("#f-renovar", async (valores) => {
-    const { url } = await api("POST", "/api/cuenta/renovar", { plan: valores.plan, ciclo: valores.ciclo, recurrente: valores.recurrente === "on" });
+    const { url } = await api("POST", "/api/cuenta/renovar", { plan: valores.plan, ciclo: valores.ciclo, recurrente: valores.recurrente === "on", pasarela: valores.pasarela || undefined });
     if (esDemo()) throw new Error("En esta demostración no se realizan cobros.");
     location.href = url;
   });

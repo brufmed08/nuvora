@@ -32,6 +32,8 @@ export interface OrdenConsultada {
 
 export interface ProveedorPago {
   nombre: string;
+  /** Si puede cobrar automáticamente cada periodo (suscripción con tarjeta). */
+  admiteRecurrente: boolean;
   crearCobro(datos: DatosCobro): Promise<{ ordenId: string; url: string }>;
   /** Lanza un error si la firma no es válida. Nunca confía en un aviso sin firma. */
   leerEvento(cuerpo: string, cabeceras: Headers): EventoPago;

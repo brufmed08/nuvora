@@ -24,6 +24,7 @@ const variables: Record<string, string> = {
   SOPORTE_TOKEN_INSTALACION: process.env.SOPORTE_TOKEN_INSTALACION ?? "token-local",
   PAGOS_MODO: "simulado",
   SIMULADOR_SECRETO: "secreto-simulador",
+  ...(process.env.DUENO_EMAIL ? { DUENO_EMAIL: process.env.DUENO_EMAIL } : {}),
 };
 const manejar = crearManejador({
   pool,
