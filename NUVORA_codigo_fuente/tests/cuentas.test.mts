@@ -267,6 +267,41 @@ describe("cuentas, roles y planes", () => {
     assert.equal(bien.datos.consultorio.marca.medico_nombre, "Dra. Sol");
   });
 
+  test("la marca guarda el diseño elegido y rechaza opciones desconocidas", async () => {
+    const co = await crearConsultorio(e, publica, "titular.diseno@ejemplo.test", "contrasena-larga-diseno", { plan: "esencial" });
+    const png = "data:image/png;base64,iVBORw0KGgo=";
+    const diseno = {
+      color_primario: "#0F766E",
+      color_acento: "#84CC16",
+      fuente_titulos: "playfair",
+      fuente_texto: "lora",
+      logo: png,
+      logo_posicion: "centro",
+      logo_tamano: "grande",
+      logo2: png,
+      logo2_posicion: "pie",
+      firma: png,
+      marca_agua: "logo",
+      encabezado_estilo: "banda",
+      texto_alineacion: "centro",
+      papel: "media_carta",
+      receta_diagnostico: "codigo",
+      correo: "consultorio@ejemplo.test",
+      horario: "Lunes a viernes, 9 a 18 h",
+    };
+    const bien = await e.llamar("PUT", "/api/consultorio", { nombre: "Clínica Diseño", marca: diseno }, co.cookie);
+    assert.equal(bien.estado, 200);
+    const guardada = bien.datos.consultorio.marca;
+    for (const [campo, valor] of Object.entries(diseno)) assert.equal(guardada[campo], valor, campo);
+
+    const fuente = await e.llamar("PUT", "/api/consultorio", { nombre: "X", marca: { fuente_texto: "Comic Sans; } body {" } }, co.cookie);
+    assert.equal(fuente.estado, 400);
+    const posicion = await e.llamar("PUT", "/api/consultorio", { nombre: "X", marca: { logo_posicion: "arriba" } }, co.cookie);
+    assert.equal(posicion.estado, 400);
+    const firma = await e.llamar("PUT", "/api/consultorio", { nombre: "X", marca: { firma: "data:image/svg+xml;base64,PHN2Zz4=" } }, co.cookie);
+    assert.equal(firma.estado, 400);
+  });
+
   test("la pasarela simulada se niega a correr en producción", async () => {
     const prod = await crearEntorno({ PAGOS_MODO: "simulado" }, { entorno: "production" });
     const s = await prod.llamar("POST", "/api/simulador/pagar", { orden: "x" });

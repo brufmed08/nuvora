@@ -648,12 +648,38 @@ const leerEnlaceFamilia: Manejador = async ({ parametros, deps }) => {
 const PATRON_COLOR = /^#[0-9a-fA-F]{6}$/;
 const PATRON_LOGO = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 
+// Opciones de diseño de las hojas. Deben coincidir con FUENTES y OPCIONES_MARCA de public/js/receta.js.
+const OPCIONES_MARCA: Record<string, string[]> = {
+  fuente_titulos: ["inter", "montserrat", "roboto", "open_sans", "nunito", "lora", "merriweather", "playfair", "source_serif", "georgia", "arial", "times"],
+  fuente_texto: ["inter", "montserrat", "roboto", "open_sans", "nunito", "lora", "merriweather", "playfair", "source_serif", "georgia", "arial", "times"],
+  logo_posicion: ["izquierda", "centro", "derecha", "pie", "oculto"],
+  logo2_posicion: ["derecha", "izquierda", "pie", "oculto"],
+  logo_tamano: ["chico", "mediano", "grande"],
+  marca_agua: ["no", "logo", "logo2"],
+  encabezado_estilo: ["linea", "banda", "doble", "sencillo"],
+  texto_alineacion: ["izquierda", "centro", "derecha"],
+  papel: ["carta", "media_carta", "a5", "a4"],
+  receta_diagnostico: ["completo", "codigo", "no"],
+};
+
+function limpiarImagen(valor: unknown, nombre: string) {
+  const imagen = valor === null || valor === undefined || valor === "" ? null : valor;
+  if (imagen !== null && (typeof imagen !== "string" || !PATRON_LOGO.test(imagen) || imagen.length > 400_000)) {
+    throw new ErrorHttp(400, "logo_invalido", `${nombre} debe ser PNG, JPG o WebP de máximo 300 KB.`);
+  }
+  return imagen as string | null;
+}
+
 function limpiarMarca(valor: unknown) {
   if (!valor || typeof valor !== "object") throw new ErrorHttp(400, "dato_invalido", "Datos de marca no válidos.");
   const v = valor as Record<string, unknown>;
-  const logo = v.logo === null || v.logo === undefined || v.logo === "" ? null : v.logo;
-  if (logo !== null && (typeof logo !== "string" || !PATRON_LOGO.test(logo) || logo.length > 400_000)) {
-    throw new ErrorHttp(400, "logo_invalido", "El logo debe ser PNG, JPG o WebP de máximo 300 KB.");
+  const logo = limpiarImagen(v.logo, "El logo");
+  const opciones: Record<string, string | null> = {};
+  for (const [campo, permitidas] of Object.entries(OPCIONES_MARCA)) {
+    const elegido = v[campo];
+    if (elegido === undefined || elegido === null || elegido === "") opciones[campo] = null;
+    else if (typeof elegido === "string" && permitidas.includes(elegido)) opciones[campo] = elegido;
+    else throw new ErrorHttp(400, "dato_invalido", "Una de las opciones de diseño no es válida.");
   }
   const color = (campo: string) => {
     const c = v[campo];
@@ -672,6 +698,12 @@ function limpiarMarca(valor: unknown) {
     domicilio: textoOpcional(v.domicilio, "Domicilio", 240),
     telefono: textoOpcional(v.telefono, "Teléfono", 40),
     pie_receta: textoOpcional(v.pie_receta, "Pie de receta", 240),
+    correo: textoOpcional(v.correo, "Correo", 160),
+    sitio_web: textoOpcional(v.sitio_web, "Sitio web", 160),
+    horario: textoOpcional(v.horario, "Horario", 160),
+    logo2: limpiarImagen(v.logo2, "El segundo logo"),
+    firma: limpiarImagen(v.firma, "La firma"),
+    ...opciones,
   };
 }
 
@@ -928,7 +960,8 @@ const crearEnlaceFamilia: Manejador = async (ctx) => {
   const cuerpo = await leerCuerpo(ctx.req);
   const id = uuid(cuerpo.id);
   const pacienteId = uuid(cuerpo.paciente_id);
-  const cifrado = sobre(cuerpo.cifrado, "cifrado", 400_000);
+  // Lleva la marca con sus imágenes (logos y firma), por eso admite más que un registro.
+  const cifrado = sobre(cuerpo.cifrado, "cifrado", 1_400_000);
   const dias = entero(cuerpo.dias, "dias", 1, 30);
   const expira = new Date(ctx.deps.ahora().getTime() + dias * 86400000);
   await enConsultorio(ctx.deps, sesion.consultorioId, async (c) => {
