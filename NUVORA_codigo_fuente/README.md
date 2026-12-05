@@ -114,6 +114,18 @@ La página es `/fundadores.html`. Un enlace de QR o de anuncio puede llevar su o
 
 El logotipo está en `public/img/` (completo e ícono) y las tipografías, Montserrat e Inter, en `public/fonts/` con sus licencias OFL. Los colores están en las variables de `public/css/sigilo.css`. El logotipo no lleva el símbolo ®: la marca aún no está registrada. Agrégalo solo cuando el IMPI conceda el registro; mientras tanto puedes usar ™.
 
+## Herramientas clínicas
+
+| Qué | Dónde | Cómo se actualiza |
+|---|---|---|
+| Catálogo CIE-10 (14,502 códigos en español) | `public/js/datos/cie10.js`, generado | `npm run construir:cie10` desde el paquete `cie10` (MIT) más las actualizaciones de la OMS que agrega `scripts/construir-cie10.mjs` |
+| Guías de práctica clínica por diagnóstico | `public/js/datos/guias.js` | Enlaces a la página de versión vigente de cada organismo y búsquedas siempre al día (GPC de CENETEC/IMSS, PubMed últimos 5 años, NICE) |
+| Catálogo de medicamentos (genérico, grupo, vía y presentaciones) | `public/js/datos/medicamentos.js` | A mano. No incluye dosis ni verifica nada |
+| Documentos médicos | `public/js/documentos.js` | Plantillas: certificado, constancia, incapacidad, referencia, laboratorio, gabinete, consentimiento, resumen y libre |
+| Diseño de recetas y documentos | `public/js/receta.js` | Colores, 12 tipografías, dos logos con posición y tamaño, marca de agua, firma, estilo de encabezado y papel. El servidor valida las opciones en `limpiarMarca` |
+
+La búsqueda CIE-10 corre en el navegador: el diagnóstico no se envía a nadie para buscarlo. Al abrir una guía solo viaja el nombre del diagnóstico.
+
 ## Si cambias algo
 
 - Reconstruye la demostración con `npm run construir:demo`, porque `public/demo.html` y `public/js/demo.js` se generan.

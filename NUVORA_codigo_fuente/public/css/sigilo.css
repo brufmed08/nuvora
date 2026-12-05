@@ -1,6 +1,14 @@
 /* NUVORA Health. Identidad: azul confianza, verde salud y cielo desarrollo. Tipografías: Montserrat (títulos) e Inter (texto), alojadas aquí. */
 @font-face { font-family: "Montserrat"; src: url("/fonts/montserrat-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 @font-face { font-family: "Inter"; src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+/* Tipografías que cada consultorio puede elegir para su marca (OFL, alojadas aquí). Solo se descargan si se usan. */
+@font-face { font-family: "Lora"; src: url("/fonts/lora-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Merriweather"; src: url("/fonts/merriweather-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url("/fonts/nunito-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Open Sans"; src: url("/fonts/open-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Playfair Display"; src: url("/fonts/playfair-display-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Roboto"; src: url("/fonts/roboto-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Source Serif 4"; src: url("/fonts/source-serif-4-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 :root {
   --tinta: #0f2a4a;
   --tinta-suave: #4a5e78;
@@ -206,27 +214,93 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .leyenda-curva { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--tinta-suave); }
 .leyenda-curva i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--punto); margin-right: 6px; }
 
-/* Receta: hoja lista para imprimir con la marca de cada consultorio */
+/* Hojas imprimibles (receta y documentos) con la marca de cada consultorio */
 .hoja {
+  position: relative; overflow: hidden;
   background: #ffffff; color: #12263f; padding: 28px 32px; border: 1px solid #d5e1ee; border-radius: 4px;
   max-width: 720px; display: flex; flex-direction: column; gap: 14px; font-size: 14px;
+  font-family: var(--letra-hoja, var(--letra));
 }
-.hoja-encabezado { display: flex; gap: 16px; align-items: center; border-bottom: 3px solid var(--color-receta, #447dc0); padding-bottom: 12px; }
-.hoja-encabezado img { max-height: 76px; max-width: 150px; object-fit: contain; }
-.hoja-encabezado h3 { font-size: 18px; color: var(--color-receta, #447dc0); }
-.hoja-datos { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 13px; }
-.hoja-rp { font-size: 22px; font-weight: 700; color: var(--color-receta, #447dc0); }
+.hoja.papel-media_carta { font-size: 12.5px; gap: 9px; padding: 20px 26px; }
+.hoja.papel-a5 { max-width: 520px; font-size: 12.5px; gap: 10px; }
+.hoja h2, .hoja h3, .hoja-titulo { font-family: var(--titulos-hoja, var(--titulos)); }
+.hoja > :not(.hoja-agua) { position: relative; z-index: 1; }
+.hoja-agua { position: absolute !important; inset: 0; margin: auto; width: 55%; max-height: 60%; object-fit: contain; opacity: 0.07; z-index: 0; pointer-events: none; }
+.hoja-encabezado { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; padding-bottom: 12px; }
+.estilo-linea .hoja-encabezado { border-bottom: 3px solid var(--acento-receta, var(--color-receta, #447dc0)); }
+.estilo-doble .hoja-encabezado { border-bottom: 4px double var(--acento-receta, var(--color-receta, #447dc0)); }
+.estilo-banda .hoja-encabezado { background: var(--color-receta, #447dc0); color: #ffffff; margin: -28px -32px 0; padding: 18px 32px; border-bottom: 5px solid var(--acento-receta, var(--color-receta)); }
+.estilo-banda.papel-media_carta .hoja-encabezado { margin: -20px -26px 0; padding: 12px 26px; }
+.estilo-banda .hoja-encabezado h3 { color: #ffffff !important; }
+.estilo-banda .hoja-logo { background: #ffffff; border-radius: 6px; padding: 4px; }
+.hoja-lado { display: flex; gap: 10px; align-items: center; }
+.hoja-lado.derecha { justify-content: flex-end; }
+.hoja-lado:empty { display: none; }
+.hoja-logo { max-width: 170px; object-fit: contain; display: block; }
+.hoja-identidad { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hoja-identidad.alinear-centro { align-items: center; text-align: center; }
+.hoja-identidad.alinear-derecha { align-items: flex-end; text-align: right; }
+.hoja-identidad .hoja-logo { margin-bottom: 6px; }
+.hoja-encabezado h3 { font-size: 19px; margin: 0; color: var(--color-receta, #447dc0); }
+.papel-media_carta .hoja-encabezado h3 { font-size: 16px; }
+.hoja-titulo { font-size: 17px; text-align: center; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-receta, #447dc0); margin: 4px 0 0; }
+.hoja-datos { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 13px; border-bottom: 1px solid #e3ebf4; padding-bottom: 8px; }
+.hoja-rp { font-size: 22px; font-weight: 700; color: var(--acento-receta, var(--color-receta, #447dc0)); font-family: var(--titulos-hoja, var(--titulos)); }
 .hoja ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
-.hoja-firma { margin-top: 36px; display: flex; justify-content: flex-end; }
-.hoja-firma div { border-top: 1px solid #12263f; padding-top: 4px; min-width: 260px; text-align: center; font-size: 13px; }
-.hoja-pie { border-top: 1px solid #d5e1ee; padding-top: 8px; font-size: 12px; color: #4a5e78; }
+.hoja-documento { display: flex; flex-direction: column; gap: 8px; line-height: 1.55; }
+.hoja-documento p { margin: 0; text-align: justify; }
+.hoja-bloque p { margin: 2px 0 0; }
+.hoja-bloque ul { margin: 4px 0 0; padding-left: 20px; columns: 2; column-gap: 24px; }
+.hoja-firma { margin-top: 30px; display: flex; justify-content: flex-end; }
+.papel-media_carta .hoja-firma { margin-top: 14px; }
+.hoja-firma > div { display: flex; flex-direction: column; align-items: center; min-width: 260px; }
+.hoja-firma-img { max-height: 64px; max-width: 220px; object-fit: contain; margin-bottom: -6px; }
+.hoja-firma-linea { display: block; border-top: 1px solid #12263f; padding-top: 4px; min-width: 220px; text-align: center; font-size: 13px; }
+.hoja-firmas { display: flex; flex-wrap: wrap; gap: 24px; justify-content: space-around; margin-top: 36px; }
+.hoja-pie { border-top: 1px solid var(--acento-receta, #d5e1ee); padding-top: 8px; font-size: 12px; color: #4a5e78; display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; }
+.hoja-pie-logos { display: flex; gap: 16px; align-items: center; justify-content: center; }
+.hoja-logo-pie { max-height: 40px !important; max-width: 120px; object-fit: contain; }
 
 @media print {
   body { background: #ffffff; }
   body * { visibility: hidden; }
   .hoja, .hoja * { visibility: visible; }
-  .hoja { position: absolute; left: 0; top: 0; width: 100%; max-width: none; border: 0; }
+  .hoja { position: absolute; left: 0; top: 0; width: 100%; max-width: none; border: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .estilo-banda .hoja-encabezado { margin: 0; }
+  .hoja-agua { position: fixed !important; }
 }
+
+/* Ajustes de marca */
+.marca-disposicion { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 1100px) { .marca-disposicion { grid-template-columns: minmax(0, 1fr); } }
+.vista-previa-marca { position: sticky; top: 12px; }
+.miniatura { max-height: 48px; max-width: 140px; object-fit: contain; border: 1px solid var(--linea); border-radius: 4px; background: #ffffff; padding: 2px; }
+.paletas { margin-top: 10px; gap: 8px; }
+.paleta { display: inline-flex; border: 1px solid var(--linea); border-radius: 999px; padding: 3px; background: var(--papel); cursor: pointer; }
+.paleta i { width: 18px; height: 18px; border-radius: 50%; display: block; }
+.paleta i + i { margin-left: -4px; }
+[data-muestra][aria-pressed="true"] { background: var(--marca-fuerte); color: var(--sobre-marca); }
+
+/* CIE-10 y guías */
+.cie { position: relative; }
+.cie-resultados { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--linea); border-radius: 6px; background: var(--papel); max-height: 280px; overflow: auto; box-shadow: 0 6px 18px rgba(18, 38, 63, 0.12); }
+.cie-resultados li { padding: 7px 8px; border-radius: 4px; cursor: pointer; font-size: 14px; }
+.cie-resultados li[aria-selected="true"], .cie-resultados li[role="option"]:hover { background: var(--fondo); color: var(--marca-fuerte); }
+.cie-elegidos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cie-ficha { display: flex; gap: 8px; align-items: center; justify-content: space-between; background: var(--fondo); border: 1px solid var(--linea); border-left: 4px solid var(--marca-fuerte); border-radius: 6px; padding: 6px 10px; font-size: 14px; }
+.guias { border: 1px solid var(--linea); border-radius: 8px; padding: 12px 14px; background: var(--fondo); }
+.guias h3 { font-size: 15px; margin: 0; }
+.guia summary { cursor: pointer; padding: 4px 0; }
+.guia ul { margin: 6px 0 8px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+
+/* Documentos */
+.tarjetas-documento { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.tarjeta-documento { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--linea); border-radius: 8px; text-decoration: none; color: var(--tinta); background: var(--papel); }
+.tarjeta-documento:hover { border-color: var(--marca-fuerte); }
+.campo.ancho { grid-column: 1 / -1; }
+.checks { border: 1px solid var(--linea); border-radius: 6px; padding: 8px 12px; }
+.rejilla-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 16px; }
+tr.anulada td { opacity: 0.6; }
 
 /* Página de venta */
 .pagina { background: var(--papel); }

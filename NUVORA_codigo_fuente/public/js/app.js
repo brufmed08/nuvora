@@ -2,7 +2,9 @@
 import { api, ErrorApi, esDemo } from "./api.js";
 import * as cripto from "./cripto.js";
 import { OPCIONES_INDICADOR, dibujarCurva, medidasDesdeRegistros } from "./crecimiento.js";
-import { hojaReceta } from "./receta.js";
+import { codigoCie, conectarFilaMedicamento, listasReceta, panelGuias, selectorCie, textoCie, totalMedicamentos } from "./clinica.js";
+import { PLANTILLAS, camposPlantilla, contenidoDocumento, leerCampos, tituloDocumento } from "./documentos.js";
+import { FUENTES, OPCIONES_MARCA, hojaDocumento, hojaReceta, pilaFuente } from "./receta.js";
 import {
   coloresLegibles,
   contrasenaTemporal,
@@ -41,6 +43,7 @@ const ACCIONES = {
   expediente_abierto: "Abrió un expediente",
   consulta_creada: "Registró una nota",
   receta_creada: "Emitió una receta",
+  documento_creada: "Emitió un documento médico",
   somatometria_creada: "Registró medidas",
   registro_anulado: "Anuló un registro",
   enlace_familia_creado: "Creó un enlace para la familia",
@@ -100,6 +103,8 @@ async function renderizar() {
         return await vistaPaciente(argumento);
       case "nueva-nota":
         return await vistaNuevaNota(argumento);
+      case "documento":
+        return await vistaDocumento(argumento);
       case "ficha":
         return await vistaFicha(argumento);
       case "cuenta-contrasena":
@@ -182,6 +187,10 @@ function aplicarMarca() {
     raiz.style.setProperty("--marca-fuerte", fuerte);
     raiz.style.setProperty("--sobre-marca", sobre);
   }
+  if (FUENTES[marca.fuente_texto]) raiz.style.setProperty("--letra", pilaFuente(marca.fuente_texto));
+  else raiz.style.removeProperty("--letra");
+  if (FUENTES[marca.fuente_titulos]) raiz.style.setProperty("--titulos", pilaFuente(marca.fuente_titulos));
+  else raiz.style.removeProperty("--titulos");
 }
 
 // ---------------------------------------------------------------------------
@@ -199,7 +208,7 @@ function marco(contenido) {
         <span>${consultorio.nombre}</span>
       </div>
       <nav aria-label="Principal">
-        ${enlace("pacientes", "Pacientes", ["", "pacientes", "paciente", "nueva-nota", "ficha"].includes(ruta))}
+        ${enlace("pacientes", "Pacientes", ["", "pacientes", "paciente", "nueva-nota", "ficha", "documento"].includes(ruta))}
         ${esTitular() ? enlace("ajustes-marca", "Ajustes", ruta.startsWith("ajustes")) : ""}
         <a href="#cuenta-contrasena" ${ruta === "cuenta-contrasena" ? crudo('aria-current="page"') : ""}>${usuario.nombre}</a>
         <button class="boton discreto" data-accion="bloquear">Bloquear</button>
@@ -562,9 +571,21 @@ async function vistaFicha(id) {
           <label class="campo">Teléfono<input id="ficha-telefono" name="telefono" type="tel" value="${d.telefono ?? ""}"></label>
           <label class="campo">Correo<input id="ficha-correo" name="correo" type="email" value="${d.correo ?? ""}"></label>
         </div></fieldset>
-        <fieldset><legend>Antecedentes</legend><div class="pila">
+        <fieldset><legend>Datos generales</legend><div class="rejilla">
+          <label class="campo">Grupo sanguíneo y Rh<input id="ficha-grupo" name="grupo_sanguineo" value="${d.grupo_sanguineo ?? ""}" placeholder="O+"></label>
+          <label class="campo">Ocupación o escolaridad<input id="ficha-ocupacion" name="ocupacion" value="${d.ocupacion ?? ""}"></label>
+          <label class="campo">Domicilio<input id="ficha-domicilio" name="domicilio" value="${d.domicilio ?? ""}"></label>
+        </div></fieldset>
+        <fieldset><legend>Historia clínica</legend><div class="pila">
           <label class="campo">Alergias<textarea id="ficha-alergias" name="alergias">${d.alergias ?? ""}</textarea></label>
-          <label class="campo">Antecedentes de importancia<textarea id="ficha-antecedentes" name="antecedentes">${d.antecedentes ?? ""}</textarea></label>
+          <label class="campo">Antecedentes heredofamiliares<textarea id="ficha-heredofamiliares" name="heredofamiliares">${d.heredofamiliares ?? ""}</textarea></label>
+          <label class="campo">Antecedentes personales patológicos (enfermedades, cirugías, hospitalizaciones, transfusiones)<textarea id="ficha-patologicos" name="patologicos">${d.patologicos ?? ""}</textarea></label>
+          <label class="campo">Antecedentes personales no patológicos (alimentación, actividad física, tabaco, alcohol, vivienda)<textarea id="ficha-no-patologicos" name="no_patologicos">${d.no_patologicos ?? ""}</textarea></label>
+          ${d.sexo === "M" ? "" : h`<label class="campo">Antecedentes gineco-obstétricos<textarea id="ficha-gineco" name="gineco_obstetricos">${d.gineco_obstetricos ?? ""}</textarea></label>`}
+          <label class="campo">Antecedentes perinatales y desarrollo<textarea id="ficha-perinatales" name="perinatales">${d.perinatales ?? ""}</textarea></label>
+          <label class="campo">Inmunizaciones<textarea id="ficha-inmunizaciones" name="inmunizaciones">${d.inmunizaciones ?? ""}</textarea></label>
+          <label class="campo">Medicamentos que toma actualmente<textarea id="ficha-medicamentos" name="medicamentos_actuales">${d.medicamentos_actuales ?? ""}</textarea></label>
+          <label class="campo">Otros antecedentes de importancia<textarea id="ficha-antecedentes" name="antecedentes">${d.antecedentes ?? ""}</textarea></label>
         </div></fieldset>
         <p class="error" data-error role="alert"></p>
         <div class="fila"><button class="boton" type="submit">Guardar ficha</button><a class="boton secundario" href="#${nuevo ? "pacientes" : `paciente/${p.id}`}">Cancelar</a></div>
@@ -644,10 +665,12 @@ function tarjetaNota(nota, recetas, paciente) {
       ["Evolución", d.evolucion],
       ["Signos y medidas", textoSignos(d.signos)],
       ["Exploración física", d.exploracion],
+      ["Diagnósticos CIE-10", d.cie10?.length ? textoCie(d.cie10) : ""],
       ["Diagnósticos", d.diagnosticos],
       ["Plan e indicaciones", d.plan],
       ["Próxima cita", d.proxima_cita ? fecha(`${d.proxima_cita}T12:00:00`) : ""],
     ])}
+    ${d.cie10?.length && !nota.anulado_en ? panelGuias(d.cie10) : ""}
     <p class="tenue chico">${d.autor_nombre ?? ""}${d.autor_cedula ? `, cédula ${d.autor_cedula}` : ""}</p>
   </article>`;
 }
@@ -660,9 +683,10 @@ async function vistaPaciente(argumento) {
   const notas = registros.filter((r) => r.tipo === "consulta");
   const recetas = registros.filter((r) => r.tipo === "receta");
   const somatometrias = registros.filter((r) => r.tipo === "somatometria" && r.datos);
+  const documentos = registros.filter((r) => r.tipo === "documento");
   const pestanas = [
     ["notas", "Notas"],
-    ...(esMedico() ? [["recetas", "Recetas"]] : []),
+    ...(esMedico() ? [["recetas", "Recetas"], ["documentos", "Documentos"]] : []),
     ...(tieneModulo("crecimiento") ? [["crecimiento", "Crecimiento"]] : []),
     ["ficha", "Ficha"],
   ];
@@ -680,6 +704,22 @@ async function vistaPaciente(argumento) {
           ${recetas.map((r) => h`<tr><td>${fechaHora(r.creado_en)}</td><td>${(r.datos?.medicamentos ?? []).map((m) => m.nombre).join(", ")}</td><td><button class="boton secundario" data-accion="ver-receta" data-id="${r.id}">Ver receta</button></td></tr>`)}
         </tbody></table></div>`
       : h`<p class="tenue">Aún no hay recetas.</p>`;
+  } else if (pestana === "documentos") {
+    cuerpo = h`<div class="pila">
+      ${puedeEscribir() ? h`<div class="pila-chica"><h2>Emitir un documento</h2>
+        <div class="tarjetas-documento">${Object.entries(PLANTILLAS).map(
+          ([clave, p]) => h`<a class="tarjeta-documento" href="#documento/${id}/${clave}"><strong>${p.nombre}</strong><span class="tenue chico">${p.descripcion}</span></a>`,
+        )}</div></div>` : ""}
+      <h2>Documentos emitidos</h2>
+      ${documentos.length
+        ? h`<div class="desborde"><table><thead><tr><th>Fecha</th><th>Documento</th><th></th></tr></thead><tbody>
+            ${documentos.map((r) => h`<tr class="${r.anulado_en ? "anulada" : ""}"><td>${fechaHora(r.creado_en)}</td><td>${r.datos ? tituloDocumento(r.datos) : "No se pudo abrir"} ${r.anulado_en ? h`<span class="insignia alerta">Anulado</span>` : ""}</td>
+              <td><div class="fila">${r.datos ? h`<button class="boton secundario" data-accion="ver-documento" data-id="${r.id}">Ver e imprimir</button>` : ""}
+              ${r.datos && tieneModulo("familia") && puedeEscribir() ? h`<button class="boton secundario" data-accion="enlace-familia" data-id="${r.id}">Enviar a la familia</button>` : ""}
+              ${!r.anulado_en && puedeEscribir() ? h`<button class="boton discreto" data-accion="anular" data-id="${r.id}">Anular</button>` : ""}</div></td></tr>`)}
+          </tbody></table></div>`
+        : h`<p class="tenue">Aún no hay documentos.</p>`}
+    </div>`;
   } else if (pestana === "crecimiento") {
     cuerpo = h`<div class="pila" id="zona-curva">
       <div class="rejilla">
@@ -698,7 +738,18 @@ async function vistaPaciente(argumento) {
       ["Responsable", d.tutor],
       ["Teléfono", d.telefono],
       ["Correo", d.correo],
-      ["Antecedentes", d.antecedentes],
+      ["Domicilio", d.domicilio],
+      ["Ocupación o escolaridad", d.ocupacion],
+      ["Grupo sanguíneo", d.grupo_sanguineo],
+      ["Alergias", d.alergias],
+      ["Heredofamiliares", d.heredofamiliares],
+      ["Personales patológicos", d.patologicos],
+      ["Personales no patológicos", d.no_patologicos],
+      ["Gineco-obstétricos", d.gineco_obstetricos],
+      ["Perinatales y desarrollo", d.perinatales],
+      ["Inmunizaciones", d.inmunizaciones],
+      ["Medicamentos actuales", d.medicamentos_actuales],
+      ["Otros antecedentes", d.antecedentes],
     ])}${puedeEscribir() ? h`<div><a class="boton secundario" href="#ficha/${id}">Editar ficha</a></div>` : ""}</div>`;
   }
 
@@ -723,7 +774,7 @@ async function vistaPaciente(argumento) {
     `),
   );
 
-  estado.expediente = { paciente, registros, recetas };
+  estado.expediente = { paciente, registros, recetas, documentos };
 
   if (pestana === "crecimiento") {
     const medidas = medidasDesdeRegistros(somatometrias);
@@ -745,6 +796,11 @@ async function vistaPaciente(argumento) {
     estado.raiz.querySelector("#curva-indicador").addEventListener("change", redibujar);
     estado.raiz.querySelector("#curva-edad")?.addEventListener("change", redibujar);
     await redibujar();
+  }
+  if (estado.documentoAbrir) {
+    const abrir = estado.documentoAbrir;
+    estado.documentoAbrir = null;
+    mostrarDocumento(abrir);
   }
 }
 
@@ -776,15 +832,55 @@ function mostrarReceta(id) {
   zona.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-async function dialogoFamilia(idReceta) {
-  const { paciente, recetas } = estado.expediente;
-  const receta = recetas.find((r) => r.id === idReceta);
+const datosPacienteHoja = (paciente, creado) => ({
+  nombre: paciente.nombre,
+  edad: edadTexto(paciente.datos.nacimiento, new Date(creado)),
+  alergias: paciente.datos.alergias,
+  curp: paciente.datos.curp,
+});
+
+function vistaHojaDocumento(registro, paciente) {
+  const pacienteHoja = datosPacienteHoja(paciente, registro.creado_en);
+  return hojaDocumento({
+    marca: estado.sesion.consultorio.marca,
+    consultorio: estado.sesion.consultorio.nombre,
+    paciente: pacienteHoja,
+    documento: { ...registro.datos, titulo: tituloDocumento(registro.datos) },
+    creado: registro.creado_en,
+    contenido: contenidoDocumento(registro.datos, { paciente: pacienteHoja, creado: registro.creado_en }),
+  });
+}
+
+function mostrarDocumento(id) {
+  const { paciente, documentos } = estado.expediente;
+  const documento = documentos.find((r) => r.id === id);
+  if (!documento?.datos) return;
+  const zona = estado.raiz.querySelector("#zona-hoja");
+  pintar(
+    zona,
+    h`<div class="pila">
+      <div class="fila-entre"><h2>${tituloDocumento(documento.datos)}</h2>
+        <div class="fila">${esDemo() ? "" : h`<button class="boton" data-accion="imprimir">Imprimir o guardar en PDF</button>`}
+        <button class="boton discreto" data-accion="cerrar-hoja">Cerrar</button></div>
+      </div>
+      ${documento.anulado_en ? h`<p class="aviso">Este documento fue anulado el ${fechaHora(documento.anulado_en)}.</p>` : ""}
+      ${vistaHojaDocumento(documento, paciente)}
+    </div>`,
+  );
+  zona.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function dialogoFamilia(idRegistro) {
+  const { paciente, recetas, documentos } = estado.expediente;
+  const receta = recetas.find((r) => r.id === idRegistro);
+  const documento = documentos?.find((r) => r.id === idRegistro);
+  const registro = receta ?? documento;
   const dialogo = estado.raiz.querySelector("#dialogo-familia");
   pintar(
     dialogo,
     h`<form id="f-familia" class="pila" method="dialog">
       <h2>Enviar a la familia</h2>
-      <p class="tenue">Creamos un enlace con esta receta. Se abre con una llave que solo viaja en el propio enlace.</p>
+      <p class="tenue">Creamos un enlace con ${receta ? "esta receta" : "este documento"}. Se abre con una llave que solo viaja en el propio enlace.</p>
       <label class="campo">Disponible durante<select id="familia-dias" name="dias"><option value="7">7 días</option><option value="15">15 días</option><option value="30">30 días</option></select></label>
       <p class="error" data-error role="alert"></p>
       <div class="fila"><button class="boton" type="submit">Crear enlace</button><button class="boton secundario" type="button" data-accion="cerrar-dialogo">Cancelar</button></div>
@@ -797,13 +893,18 @@ async function dialogoFamilia(idReceta) {
     try {
       const dias = Number(new FormData(e.target).get("dias"));
       const contenido = {
-        tipo: "receta",
+        tipo: receta ? "receta" : "documento",
         consultorio: estado.sesion.consultorio.nombre,
         marca: estado.sesion.consultorio.marca,
-        paciente: { nombre: paciente.nombre, edad: edadTexto(paciente.datos.nacimiento, new Date(receta.creado_en)), alergias: paciente.datos.alergias },
-        receta: receta.datos,
-        creado: receta.creado_en,
+        paciente: datosPacienteHoja(paciente, registro.creado_en),
+        ...(receta ? { receta: receta.datos } : { documento: registro.datos }),
+        creado: registro.creado_en,
       };
+      // Si las imágenes de la marca pesan demasiado para el enlace, se omiten primero la marca de agua y el segundo logo.
+      for (const campo of ["logo2", "firma", "logo"]) {
+        if (JSON.stringify(contenido).length < 950_000) break;
+        contenido.marca = { ...contenido.marca, [campo]: null };
+      }
       const { cifrado, llaveEnlace } = await cripto.cifrarParaEnlace(contenido);
       const id = cripto.nuevoId();
       await api("POST", "/api/familia", { id, paciente_id: paciente.id, cifrado, dias });
@@ -812,14 +913,14 @@ async function dialogoFamilia(idReceta) {
           dialogo,
           h`<div class="pila">
             <h2>Enlace cifrado creado</h2>
-            <p>La receta ya se cifró con una llave que solo viaja en el enlace, y vencería en ${dias} días. En esta demostración el enlace no se envía.</p>
+            <p>${receta ? "La receta" : "El documento"} ya se cifró con una llave que solo viaja en el enlace, y vencería en ${dias} días. En esta demostración el enlace no se envía.</p>
             <div><button class="boton" type="button" data-accion="cerrar-dialogo">Cerrar</button></div>
           </div>`,
         );
         return;
       }
       const url = `${location.origin}/familia.html#${id}.${llaveEnlace}`;
-      const mensaje = `Hola. Aquí está la receta de ${paciente.datos.nombres ?? paciente.nombre}: ${url}`;
+      const mensaje = `Hola. Aquí está ${receta ? "la receta" : tituloDocumento(registro.datos).toLowerCase()} de ${paciente.datos.nombres ?? paciente.nombre}: ${url}`;
       pintar(
         dialogo,
         h`<div class="pila">
@@ -844,13 +945,14 @@ async function dialogoFamilia(idReceta) {
 
 function filaMedicamento(i) {
   return h`<div class="medicamento" data-medicamento>
-    <label class="campo">Medicamento<input id="med-nombre-${i}" name="med_nombre" list="catalogo-vacio"></label>
-    <label class="campo">Presentación<input id="med-presentacion-${i}" name="med_presentacion"></label>
+    <label class="campo">Medicamento <span class="tenue chico" data-grupo></span><input id="med-nombre-${i}" name="med_nombre" list="catalogo-medicamentos" autocomplete="off" placeholder="Escribe para buscar en el catálogo"></label>
+    <label class="campo">Presentación<input id="med-presentacion-${i}" name="med_presentacion" autocomplete="off"></label>
     <label class="campo">Dosis<input id="med-dosis-${i}" name="med_dosis"></label>
-    <label class="campo">Vía<input id="med-via-${i}" name="med_via"></label>
-    <label class="campo">Frecuencia<input id="med-frecuencia-${i}" name="med_frecuencia"></label>
-    <label class="campo">Duración<input id="med-duracion-${i}" name="med_duracion"></label>
+    <label class="campo">Vía<input id="med-via-${i}" name="med_via" list="lista-vias" autocomplete="off"></label>
+    <label class="campo">Frecuencia<input id="med-frecuencia-${i}" name="med_frecuencia" list="lista-frecuencias" autocomplete="off"></label>
+    <label class="campo">Duración<input id="med-duracion-${i}" name="med_duracion" list="lista-duraciones" autocomplete="off"></label>
     <label class="campo" style="grid-column:1/-1">Indicaciones de este medicamento<input id="med-indicaciones-${i}" name="med_indicaciones"></label>
+    ${i > 0 ? h`<div style="grid-column:1/-1"><button class="boton discreto" type="button" data-quitar-medicamento>Quitar este medicamento</button></div>` : ""}
   </div>`;
 }
 
@@ -878,11 +980,16 @@ async function vistaNuevaNota(id) {
         </div></fieldset>
         ${medico ? h`
         <label class="campo">Exploración física<textarea id="nota-exploracion" name="exploracion"></textarea></label>
-        <label class="campo">Diagnósticos<textarea id="nota-diagnosticos" name="diagnosticos"></textarea></label>
+        <fieldset><legend>Diagnósticos</legend><div class="pila">
+          <div id="zona-cie"></div>
+          <label class="campo">Notas del diagnóstico (impresión diagnóstica, diagnósticos sin código)<textarea id="nota-diagnosticos" name="diagnosticos"></textarea></label>
+          <div id="zona-guias"></div>
+        </div></fieldset>
         <label class="campo">Plan e indicaciones<textarea id="nota-plan" name="plan"></textarea></label>
         <label class="campo">Próxima cita<input id="nota-proxima" name="proxima_cita" type="date"></label>
         <fieldset><legend>Receta</legend>
-          <p class="tenue chico">Se imprime aparte con tu diseño. Déjala vacía si esta consulta no lleva receta.</p>
+          ${listasReceta()}
+          <p class="tenue chico">Se imprime aparte con tu diseño. Escribe el nombre y elige del catálogo de ${totalMedicamentos} medicamentos, o escribe cualquier otro. Déjala vacía si esta consulta no lleva receta.</p>
           <div id="lista-medicamentos">${filaMedicamento(0)}</div>
           <button class="boton secundario" type="button" id="b-agregar-medicamento" style="margin-top:12px">Agregar otro medicamento</button>
         </fieldset>` : ""}
@@ -891,12 +998,25 @@ async function vistaNuevaNota(id) {
         <div class="fila"><button class="boton" type="submit">Guardar ${medico ? "nota" : "medidas"}</button><a class="boton secundario" href="#paciente/${id}">Cancelar</a></div>
       </form>`),
   );
+  const zonaMedicamentos = estado.raiz.querySelector("#lista-medicamentos");
+  const primera = zonaMedicamentos?.querySelector("[data-medicamento]");
+  if (primera) conectarFilaMedicamento(primera, 0);
   estado.raiz.querySelector("#b-agregar-medicamento")?.addEventListener("click", () => {
-    const zona = estado.raiz.querySelector("#lista-medicamentos");
+    const i = contador++;
     const contenedor = document.createElement("div");
-    pintar(contenedor, filaMedicamento(contador++));
-    zona.appendChild(contenedor.firstElementChild);
+    pintar(contenedor, filaMedicamento(i));
+    const fila = contenedor.firstElementChild;
+    zonaMedicamentos.appendChild(fila);
+    conectarFilaMedicamento(fila, i);
+    fila.querySelector('[name="med_nombre"]').focus();
   });
+  zonaMedicamentos?.addEventListener("click", (e) => {
+    if (e.target.closest("[data-quitar-medicamento]")) e.target.closest("[data-medicamento]").remove();
+  });
+  const zonaCie = estado.raiz.querySelector("#zona-cie");
+  const cie = zonaCie
+    ? selectorCie(zonaCie, { prefijo: "nota-cie", alCambiar: (lista) => pintar(estado.raiz.querySelector("#zona-guias"), panelGuias(lista)) })
+    : null;
 
   alEnviar("#f-nota", async (valores, formulario) => {
     const signos = {};
@@ -910,7 +1030,8 @@ async function vistaNuevaNota(id) {
 
     if (medico) {
       const idNota = cripto.nuevoId();
-      const nota = { ...autor, motivo: valores.motivo, evolucion: valores.evolucion, exploracion: valores.exploracion, diagnosticos: valores.diagnosticos, plan: valores.plan, proxima_cita: valores.proxima_cita, signos };
+      const cie10 = cie?.valor() ?? [];
+      const nota = { ...autor, motivo: valores.motivo, evolucion: valores.evolucion, exploracion: valores.exploracion, cie10, diagnosticos: valores.diagnosticos, plan: valores.plan, proxima_cita: valores.proxima_cita, signos };
       envio.push({ id: idNota, tipo: "consulta", cifrado: await cripto.cifrarJson(estado.llave, nota, contextoDe("consulta", idNota)) });
 
       const medicamentos = [...formulario.querySelectorAll("[data-medicamento]")]
@@ -921,7 +1042,8 @@ async function vistaNuevaNota(id) {
         .filter((m) => m.nombre);
       if (medicamentos.length) {
         const idReceta = cripto.nuevoId();
-        const receta = { ...autor, consulta_id: idNota, medicamentos, diagnostico: valores.diagnosticos, indicaciones: valores.plan, peso: signos.peso };
+        const diagnostico = [textoCie(cie10), valores.diagnosticos].filter(Boolean).join("; ");
+        const receta = { ...autor, consulta_id: idNota, medicamentos, cie10, diagnostico, indicaciones: valores.plan, proxima_cita: valores.proxima_cita, peso: signos.peso, talla: signos.talla };
         envio.push({ id: idReceta, tipo: "receta", cifrado: await cripto.cifrarJson(estado.llave, receta, contextoDe("receta", idReceta)) });
       }
     }
@@ -934,6 +1056,64 @@ async function vistaNuevaNota(id) {
     await api("POST", `/api/pacientes/${id}/registros`, { registros: envio });
     await cargarPacientes(true);
     navegar(`paciente/${id}`);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Documentos médicos
+// ---------------------------------------------------------------------------
+
+async function vistaDocumento(argumento) {
+  const [id, clave] = argumento.split("/");
+  const plantilla = PLANTILLAS[clave];
+  if (!plantilla) throw new Error("No conocemos ese tipo de documento.");
+  if (!esMedico()) throw new Error("Solo los médicos pueden emitir documentos.");
+  const paciente = await pacientePorId(id);
+  const d = paciente.datos;
+  // Lo que ya está en la ficha se ofrece de inicio; el médico lo revisa antes de guardar.
+  const iniciales = {};
+  for (const c of plantilla.campos) if (c.deFicha) iniciales[c.id] = [d.patologicos, d.heredofamiliares, d.antecedentes].filter(Boolean).join("\n");
+  if (clave === "certificado") iniciales.grupo_sanguineo = d.grupo_sanguineo ?? "";
+
+  pintar(
+    estado.raiz,
+    marco(h`
+      <div class="pila-chica"><h1>${plantilla.nombre}</h1><p class="tenue">${paciente.nombre} · ${edadTexto(d.nacimiento)}</p></div>
+      <form id="f-documento" class="superficie pila">
+        <div class="rejilla">${camposPlantilla(clave, iniciales)}</div>
+        ${plantilla.cie ? h`<fieldset><legend>Diagnóstico</legend><div id="zona-cie-doc"></div></fieldset>` : ""}
+        <p class="tenue chico">El documento se guarda cifrado en el expediente y no se puede modificar: solo anular y emitir otro. Se imprime con el diseño de tu marca.</p>
+        <p class="error" data-error role="alert"></p>
+        <div class="fila">
+          <button class="boton" type="submit">Guardar y ver</button>
+          <button class="boton secundario" type="button" id="b-vista-previa">Vista previa</button>
+          <a class="boton secundario" href="#paciente/${id}/documentos">Cancelar</a>
+        </div>
+      </form>
+      <div id="vista-documento"></div>`),
+  );
+
+  const formulario = estado.raiz.querySelector("#f-documento");
+  const zonaCie = estado.raiz.querySelector("#zona-cie-doc");
+  const cie = zonaCie ? selectorCie(zonaCie, { prefijo: "doc-cie" }) : null;
+  const armar = () => {
+    const campos = leerCampos(clave, formulario);
+    return { plantilla: clave, titulo: clave === "libre" ? campos.titulo : plantilla.titulo, campos, cie10: cie?.valor() ?? [] };
+  };
+  estado.raiz.querySelector("#b-vista-previa").addEventListener("click", () => {
+    const zona = estado.raiz.querySelector("#vista-documento");
+    pintar(zona, h`<h2>Vista previa</h2>${vistaHojaDocumento({ datos: armar(), creado_en: new Date().toISOString() }, paciente)}`);
+    zona.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  alEnviar("#f-documento", async () => {
+    const { usuario } = estado.sesion;
+    const documento = { ...armar(), autor_nombre: usuario.nombre, autor_cedula: usuario.cedula ?? estado.sesion.consultorio.marca?.cedulas ?? null };
+    const idDocumento = cripto.nuevoId();
+    await api("POST", `/api/pacientes/${id}/registros`, {
+      registros: [{ id: idDocumento, tipo: "documento", cifrado: await cripto.cifrarJson(estado.llave, documento, contextoDe("documento", idDocumento)) }],
+    });
+    estado.documentoAbrir = idDocumento;
+    navegar(`paciente/${id}/documentos`);
   });
 }
 
@@ -955,64 +1135,155 @@ function pestanasAjustes(activa) {
 function vistaMarca() {
   const { consultorio } = estado.sesion;
   const m = { ...consultorio.marca };
-  const receta = { medicamentos: [{ nombre: "Medicamento de muestra", presentacion: "suspensión 100 mg/5 ml", dosis: "5 ml", via: "oral", frecuencia: "cada 8 horas", duracion: "5 días" }], diagnostico: "Diagnóstico de muestra" };
-  const vistaPrevia = () =>
-    hojaReceta({ marca: m, consultorio: consultorio.nombre, paciente: { nombre: "Paciente de muestra", edad: "2 años" }, receta, creado: new Date().toISOString() });
+  const receta = {
+    medicamentos: [{ nombre: "Medicamento de muestra", presentacion: "suspensión 100 mg/5 ml", dosis: "5 ml", via: "oral", frecuencia: "cada 8 horas", duracion: "5 días" }],
+    cie10: [{ c: "J069", d: "Infección aguda de las vías respiratorias superiores, no especificada" }],
+    diagnostico: "Diagnóstico de muestra",
+  };
+  const pacienteMuestra = { nombre: "Paciente de muestra", edad: "2 años" };
+  const documentoMuestra = { plantilla: "constancia", titulo: "Constancia de asistencia a consulta", campos: { fecha_consulta: new Date().toISOString().slice(0, 10), hora_llegada: "10:00", hora_salida: "10:40", mostrar_dx: "No" }, cie10: [] };
+  let muestra = "receta";
+  const vistaPrevia = () => {
+    const creado = new Date().toISOString();
+    return muestra === "receta"
+      ? hojaReceta({ marca: m, consultorio: consultorio.nombre, paciente: pacienteMuestra, receta, creado })
+      : hojaDocumento({ marca: m, consultorio: consultorio.nombre, paciente: pacienteMuestra, documento: documentoMuestra, creado, contenido: contenidoDocumento(documentoMuestra, { paciente: pacienteMuestra, creado }) });
+  };
+  const opciones = (campo, actual) => Object.entries(OPCIONES_MARCA[campo]).map(([v, t]) => h`<option value="${v}" ${v === actual ? crudo("selected") : ""}>${t}</option>`);
+  const selectorFuente = (campo, defecto) =>
+    Object.entries(FUENTES).map(([v, f]) => h`<option value="${v}" style="font-family:${f.pila}" ${v === (m[campo] || defecto) ? crudo("selected") : ""}>${f.nombre}</option>`);
+  const imagen = (campo, etiqueta, ayuda) => h`<div class="campo-imagen pila-chica">
+      <label class="campo">${etiqueta}<input id="marca-${campo}" type="file" accept="image/png,image/jpeg,image/webp" data-imagen="${campo}"></label>
+      <div class="fila"><img class="miniatura" data-miniatura="${campo}" alt="" ${m[campo] ? crudo(`src="${m[campo]}"`) : crudo("hidden")}>
+      <button class="boton discreto" type="button" data-quitar-imagen="${campo}" ${m[campo] ? "" : crudo("hidden")}>Quitar</button></div>
+      ${ayuda ? h`<span class="tenue chico">${ayuda}</span>` : ""}
+    </div>`;
 
   pintar(
     estado.raiz,
     marco(h`${pestanasAjustes("ajustes-marca")}
+      <div class="marca-disposicion">
       <form id="f-marca" class="superficie pila">
-        <div class="rejilla">
-          <label class="campo">Nombre del consultorio<input id="marca-nombre" name="nombre" required value="${consultorio.nombre}"></label>
-          <label class="campo">Logo (PNG o JPG)<input id="marca-logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+        <label class="campo">Nombre del consultorio<input id="marca-nombre" name="nombre" required value="${consultorio.nombre}"></label>
+
+        <fieldset><legend>Colores</legend><div class="rejilla">
           <label class="campo">Color principal<input id="marca-color" name="color_primario" type="color" value="${m.color_primario || "#447DC0"}"></label>
+          <label class="campo">Color de acento (líneas y detalles)<input id="marca-acento" name="color_acento" type="color" value="${m.color_acento || m.color_primario || "#14B8A6"}"></label>
         </div>
-        <div class="fila"><button class="boton discreto" type="button" id="b-quitar-logo" ${m.logo ? "" : crudo("hidden")}>Quitar logo</button></div>
-        <fieldset><legend>Datos que aparecen en tu receta</legend><div class="rejilla">
+        <div class="fila paletas" role="group" aria-label="Combinaciones sugeridas">
+          ${[["#2B6CB0", "#14B8A6", "Azul y turquesa"], ["#0F766E", "#84CC16", "Verde salud"], ["#7C3AED", "#EC4899", "Violeta y rosa"], ["#B91C1C", "#F59E0B", "Rojo y ámbar"], ["#1F2937", "#6B7280", "Grafito"], ["#0E7490", "#F97316", "Petróleo y naranja"]].map(
+            ([a, b, t]) => h`<button type="button" class="paleta" data-paleta="${a},${b}" title="${t}" aria-label="${t}"><i style="background:${a}"></i><i style="background:${b}"></i></button>`,
+          )}
+        </div></fieldset>
+
+        <fieldset><legend>Tipografía</legend><div class="rejilla">
+          <label class="campo">Letra de títulos y nombre<select id="marca-fuente-titulos" name="fuente_titulos">${selectorFuente("fuente_titulos", "montserrat")}</select></label>
+          <label class="campo">Letra del texto<select id="marca-fuente-texto" name="fuente_texto">${selectorFuente("fuente_texto", "inter")}</select></label>
+        </div><p class="tenue chico">Se usan en tus recetas, documentos y en tu expediente.</p></fieldset>
+
+        <fieldset><legend>Logos y firma</legend><div class="rejilla">
+          ${imagen("logo", "Logo principal (PNG o JPG)", "")}
+          <label class="campo">Posición del logo principal<select id="marca-logo-posicion" name="logo_posicion">${opciones("logo_posicion", m.logo_posicion)}</select></label>
+          <label class="campo">Tamaño de los logos<select id="marca-logo-tamano" name="logo_tamano">${opciones("logo_tamano", m.logo_tamano)}</select></label>
+          ${imagen("logo2", "Segundo logo: hospital, universidad o certificación", "")}
+          <label class="campo">Posición del segundo logo<select id="marca-logo2-posicion" name="logo2_posicion">${opciones("logo2_posicion", m.logo2_posicion)}</select></label>
+          <label class="campo">Marca de agua al centro de la hoja<select id="marca-agua" name="marca_agua">${opciones("marca_agua", m.marca_agua)}</select></label>
+          ${imagen("firma", "Firma escaneada (opcional)", "Usa fondo blanco o transparente. Aparece sobre la línea de firma.")}
+        </div></fieldset>
+
+        <fieldset><legend>Diseño de la hoja</legend><div class="rejilla">
+          <label class="campo">Estilo del encabezado<select id="marca-encabezado" name="encabezado_estilo">${opciones("encabezado_estilo", m.encabezado_estilo)}</select></label>
+          <label class="campo">Alineación de tus datos<select id="marca-alineacion" name="texto_alineacion">${opciones("texto_alineacion", m.texto_alineacion)}</select></label>
+          <label class="campo">Tamaño de papel<select id="marca-papel" name="papel">${opciones("papel", m.papel)}</select></label>
+          <label class="campo">Diagnóstico en la receta<select id="marca-receta-dx" name="receta_diagnostico">${opciones("receta_diagnostico", m.receta_diagnostico)}</select></label>
+        </div></fieldset>
+
+        <fieldset><legend>Datos que aparecen en tus hojas</legend><div class="rejilla">
           <label class="campo">Nombre del médico<input id="marca-medico" name="medico_nombre" value="${m.medico_nombre ?? ""}"></label>
           <label class="campo">Especialidad<input id="marca-especialidad" name="especialidad" value="${m.especialidad ?? ""}"></label>
           <label class="campo">Cédulas profesionales<input id="marca-cedulas" name="cedulas" value="${m.cedulas ?? ""}"></label>
           <label class="campo">Institución o universidad<input id="marca-institucion" name="institucion" value="${m.institucion ?? ""}"></label>
           <label class="campo">Domicilio del consultorio<input id="marca-domicilio" name="domicilio" value="${m.domicilio ?? ""}"></label>
           <label class="campo">Teléfono<input id="marca-telefono" name="telefono" value="${m.telefono ?? ""}"></label>
-          <label class="campo" style="grid-column:1/-1">Pie de receta<input id="marca-pie" name="pie_receta" value="${m.pie_receta ?? ""}"></label>
+          <label class="campo">Correo<input id="marca-correo" name="correo" type="email" value="${m.correo ?? ""}"></label>
+          <label class="campo">Sitio web o redes<input id="marca-sitio" name="sitio_web" value="${m.sitio_web ?? ""}"></label>
+          <label class="campo">Horario de atención<input id="marca-horario" name="horario" value="${m.horario ?? ""}"></label>
+          <label class="campo" style="grid-column:1/-1">Pie de página<input id="marca-pie" name="pie_receta" value="${m.pie_receta ?? ""}"></label>
         </div></fieldset>
         <p class="error" data-error role="alert"></p>
         <p class="exito" data-exito role="status"></p>
         <div class="fila"><button class="boton" type="submit">Guardar cambios</button></div>
       </form>
-      <section class="pila"><h2>Así se verá tu receta</h2><div id="vista-previa">${vistaPrevia()}</div></section>`),
+      <section class="pila vista-previa-marca">
+        <div class="fila-entre"><h2>Así se verán tus hojas</h2>
+          <div class="fila" role="group" aria-label="Elegir muestra">
+            <button type="button" class="boton secundario" data-muestra="receta" aria-pressed="true">Receta</button>
+            <button type="button" class="boton secundario" data-muestra="documento" aria-pressed="false">Documento</button>
+          </div>
+        </div>
+        <div id="vista-previa">${vistaPrevia()}</div>
+      </section>
+      </div>`),
   );
 
   const zona = estado.raiz.querySelector("#vista-previa");
   const formulario = estado.raiz.querySelector("#f-marca");
+  const errorZona = formulario.querySelector("[data-error]");
   const refrescar = () => {
     Object.assign(m, datosDeFormulario(formulario));
     pintar(zona, vistaPrevia());
   };
   formulario.addEventListener("input", refrescar);
-  estado.raiz.querySelector("#marca-logo").addEventListener("change", async (e) => {
-    const archivo = e.target.files[0];
-    if (!archivo) return;
-    const errorZona = formulario.querySelector("[data-error]");
-    try {
-      m.logo = await reducirImagen(archivo);
-      errorZona.textContent = "";
-      estado.raiz.querySelector("#b-quitar-logo").hidden = false;
+  formulario.addEventListener("change", refrescar);
+  formulario.querySelectorAll("[data-paleta]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const [a, c] = b.dataset.paleta.split(",");
+      formulario.querySelector("#marca-color").value = a.toLowerCase();
+      formulario.querySelector("#marca-acento").value = c.toLowerCase();
+      refrescar();
+    }),
+  );
+  estado.raiz.querySelectorAll("[data-muestra]").forEach((b) =>
+    b.addEventListener("click", () => {
+      muestra = b.dataset.muestra;
+      estado.raiz.querySelectorAll("[data-muestra]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       pintar(zona, vistaPrevia());
-    } catch (error) {
-      errorZona.textContent = error.message;
-    }
-  });
-  estado.raiz.querySelector("#b-quitar-logo").addEventListener("click", (e) => {
-    m.logo = null;
-    e.target.hidden = true;
-    pintar(zona, vistaPrevia());
-  });
+    }),
+  );
+  formulario.querySelectorAll("[data-imagen]").forEach((entrada) =>
+    entrada.addEventListener("change", async (e) => {
+      const campo = entrada.dataset.imagen;
+      const archivo = e.target.files[0];
+      if (!archivo) return;
+      try {
+        m[campo] = await reducirImagen(archivo, campo === "firma" ? 420 : 480);
+        errorZona.textContent = "";
+        const mini = formulario.querySelector(`[data-miniatura="${campo}"]`);
+        mini.src = m[campo];
+        mini.hidden = false;
+        formulario.querySelector(`[data-quitar-imagen="${campo}"]`).hidden = false;
+        pintar(zona, vistaPrevia());
+      } catch (error) {
+        errorZona.textContent = error.message;
+      }
+    }),
+  );
+  formulario.querySelectorAll("[data-quitar-imagen]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const campo = b.dataset.quitarImagen;
+      m[campo] = null;
+      b.hidden = true;
+      formulario.querySelector(`[data-miniatura="${campo}"]`).hidden = true;
+      formulario.querySelector(`[data-imagen="${campo}"]`).value = "";
+      pintar(zona, vistaPrevia());
+    }),
+  );
   alEnviar("#f-marca", async (valores) => {
     const { nombre, ...resto } = valores;
-    const { consultorio: actualizado } = await api("PUT", "/api/consultorio", { nombre, marca: { ...m, ...resto, logo: m.logo ?? null } });
+    const { consultorio: actualizado } = await api("PUT", "/api/consultorio", {
+      nombre,
+      marca: { ...m, ...resto, logo: m.logo ?? null, logo2: m.logo2 ?? null, firma: m.firma ?? null },
+    });
     estado.sesion.consultorio = actualizado;
     aplicarMarca();
     renderizar();
@@ -1213,6 +1484,7 @@ const acciones = {
     renderizar();
   },
   "ver-receta": (b) => mostrarReceta(b.dataset.id),
+  "ver-documento": (b) => mostrarDocumento(b.dataset.id),
   "cerrar-hoja": () => pintar(estado.raiz.querySelector("#zona-hoja"), ""),
   imprimir: () => window.print(),
   "enlace-familia": (b) => dialogoFamilia(b.dataset.id),
