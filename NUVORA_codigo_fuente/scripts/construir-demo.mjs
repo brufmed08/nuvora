@@ -1,5 +1,5 @@
 // Empaqueta la demostración en una sola página, con datos ficticios y sin servidor.
-// Salidas: dist/demo-artifact.html (fragmento para publicar) y public/demo.html + public/js/demo.js (para el sitio).
+// Salidas: dist/demo-artifact.html (documento completo para publicar) y public/demo.html + public/js/demo.js (para el sitio).
 import { build } from "esbuild";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -42,11 +42,19 @@ const cuerpo = `<div class="cinta-demo">
 const jsSeguro = js.replace(/<\/script/gi, "<\\/script");
 writeFileSync(
   "dist/demo-artifact.html",
-  `<title>NUVORA: demostración</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+  `<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NUVORA: demostración</title>
 <style>${css}</style>
+</head>
+<body>
 ${imagenes(cuerpo)}
 <script>${imagenes(jsSeguro)}</script>
+</body>
+</html>
 `,
 );
 
