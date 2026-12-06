@@ -23,7 +23,7 @@ async function iniciar() {
   let ventaLista = false;
 
   function pintarServidor() {
-    const { pacientes, registros } = servidor.tablas();
+    const { pacientes, registros, citas } = servidor.tablas();
     pintar(
       zonas.servidor,
       h`<main class="contenido">
@@ -39,7 +39,15 @@ async function iniciar() {
           </table></div>
         </section>
         <section class="superficie pila" style="padding:16px">
-          <h2>Notas, recetas y medidas</h2>
+          <h2>Agenda</h2>
+          <p class="tenue">Del día de cada cita en adelante, todo llega cifrado: hora, paciente, motivo, teléfono y pago.</p>
+          <div class="desborde"><table>
+            <thead><tr><th>Día</th><th>Cita cifrada</th></tr></thead>
+            <tbody>${citas.slice(-8).reverse().map((c) => h`<tr><td>${c.dia}</td><td class="celda-cifrada">${recorte(c.cifrado, 120)}</td></tr>`)}</tbody>
+          </table></div>
+        </section>
+        <section class="superficie pila" style="padding:16px">
+          <h2>Notas, recetas, medidas, vacunas y pruebas</h2>
           <div class="desborde"><table>
             <thead><tr><th>Tipo</th><th>Contenido cifrado</th><th>Fecha</th></tr></thead>
             <tbody>${registros.slice(-12).reverse().map((r) => h`<tr><td>${r.tipo}</td><td class="celda-cifrada">${recorte(r.cifrado, 120)}</td><td>${fechaHora(r.creado_en)}</td></tr>`)}</tbody>
@@ -62,7 +70,7 @@ async function iniciar() {
     if (vista === "expediente") {
       if (!appLista) {
         appLista = true;
-        await entrarDemo(servidor.sesion(), servidor.tk, "pacientes");
+        await entrarDemo(servidor.sesion(), servidor.tk, "inicio");
         await iniciarApp(zonas.expediente);
       } else {
         await refrescarDemo();

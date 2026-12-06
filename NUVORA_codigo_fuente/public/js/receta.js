@@ -9,6 +9,7 @@ export const FUENTES = {
   roboto: { nombre: "Roboto (neutra)", pila: "Roboto, Arial, sans-serif" },
   open_sans: { nombre: "Open Sans (amable)", pila: '"Open Sans", Arial, sans-serif' },
   nunito: { nombre: "Nunito (redondeada)", pila: "Nunito, Arial, sans-serif" },
+  fredoka: { nombre: "Fredoka (redondeada, para títulos)", pila: "Fredoka, Nunito, Arial, sans-serif" },
   lora: { nombre: "Lora (serif elegante)", pila: "Lora, Georgia, serif" },
   merriweather: { nombre: "Merriweather (serif clásica)", pila: "Merriweather, Georgia, serif" },
   playfair: { nombre: "Playfair Display (serif de títulos)", pila: '"Playfair Display", Georgia, serif' },

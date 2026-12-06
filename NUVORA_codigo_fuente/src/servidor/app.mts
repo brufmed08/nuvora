@@ -650,8 +650,8 @@ const PATRON_LOGO = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 
 // Opciones de diseño de las hojas. Deben coincidir con FUENTES y OPCIONES_MARCA de public/js/receta.js.
 const OPCIONES_MARCA: Record<string, string[]> = {
-  fuente_titulos: ["inter", "montserrat", "roboto", "open_sans", "nunito", "lora", "merriweather", "playfair", "source_serif", "georgia", "arial", "times"],
-  fuente_texto: ["inter", "montserrat", "roboto", "open_sans", "nunito", "lora", "merriweather", "playfair", "source_serif", "georgia", "arial", "times"],
+  fuente_titulos: ["inter", "montserrat", "roboto", "open_sans", "nunito", "fredoka", "lora", "merriweather", "playfair", "source_serif", "georgia", "arial", "times"],
+  fuente_texto: ["inter", "montserrat", "roboto", "open_sans", "nunito", "fredoka", "lora", "merriweather", "playfair", "source_serif", "georgia", "arial", "times"],
   logo_posicion: ["izquierda", "centro", "derecha", "pie", "oculto"],
   logo2_posicion: ["derecha", "izquierda", "pie", "oculto"],
   logo_tamano: ["chico", "mediano", "grande"],
@@ -703,8 +703,44 @@ function limpiarMarca(valor: unknown) {
     horario: textoOpcional(v.horario, "Horario", 160),
     logo2: limpiarImagen(v.logo2, "El segundo logo"),
     firma: limpiarImagen(v.firma, "La firma"),
+    costo_consulta: montoOpcional(v.costo_consulta, "Costo de la consulta"),
+    liga_pago: ligaOpcional(v.liga_pago, "Liga de pago"),
+    whatsapp: telefonoOpcional(v.whatsapp, "WhatsApp del consultorio"),
     ...opciones,
   };
+}
+
+/** Pesos enteros, de 0 a 1,000,000. Acepta número o texto del formulario. */
+function montoOpcional(valor: unknown, campo: string): number | null {
+  if (valor === undefined || valor === null || valor === "") return null;
+  const n = typeof valor === "string" ? Number(valor.replace(/[$,\s]/g, "")) : valor;
+  if (typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > 1_000_000) {
+    throw new ErrorHttp(400, "dato_invalido", `${campo}: escribe una cantidad en pesos.`);
+  }
+  return Math.round(n);
+}
+
+/** Liga de cobro (Mercado Pago, Stripe, PayPal…). Solo https y sin espacios. */
+function ligaOpcional(valor: unknown, campo: string): string | null {
+  const textoLiga = textoOpcional(valor, campo, 300);
+  if (textoLiga === null) return null;
+  let url: URL;
+  try {
+    url = new URL(textoLiga);
+  } catch {
+    throw new ErrorHttp(400, "dato_invalido", `${campo}: escribe la liga completa, empieza con https://`);
+  }
+  if (url.protocol !== "https:" || /\s/.test(textoLiga)) {
+    throw new ErrorHttp(400, "dato_invalido", `${campo}: escribe la liga completa, empieza con https://`);
+  }
+  return url.toString();
+}
+
+function telefonoOpcional(valor: unknown, campo: string): string | null {
+  const tel = textoOpcional(valor, campo, 24);
+  if (tel === null) return null;
+  if (!/^[+\d][\d\s().-]{6,23}$/.test(tel)) throw new ErrorHttp(400, "dato_invalido", `${campo}: escribe solo el número, con lada.`);
+  return tel;
 }
 
 const leerConsultorio: Manejador = async (ctx) => {
@@ -948,6 +984,96 @@ const anularRegistro: Manejador = async (ctx) => {
     );
     if (!rowCount) throw new ErrorHttp(404, "no_encontrado", "No encontramos este registro o ya estaba anulado.");
     await bitacora(c, sesion, "registro_anulado", id);
+  });
+  return json({ ok: true });
+};
+
+// ---------------------------------------------------------------------------
+// Agenda: cada cita llega cifrada; el servidor solo ve el día.
+// ---------------------------------------------------------------------------
+
+const PATRON_DIA = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_DIAS_AGENDA = 400;
+
+function diaValido(valor: unknown, campo: string): string {
+  if (typeof valor !== "string" || !PATRON_DIA.test(valor)) throw new ErrorHttp(400, "dato_invalido", `${campo}: fecha no válida.`);
+  const fecha = new Date(`${valor}T00:00:00Z`);
+  if (Number.isNaN(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== valor) {
+    throw new ErrorHttp(400, "dato_invalido", `${campo}: fecha no válida.`);
+  }
+  return valor;
+}
+
+const COLUMNAS_CITA = "id, dia::text AS dia, cifrado, creado_en, actualizado_en";
+
+const listarCitas: Manejador = async (ctx) => {
+  const sesion = await leerSesion(ctx);
+  exigirModulo(sesion, "agenda");
+  const desde = diaValido(ctx.url.searchParams.get("desde"), "desde");
+  const hasta = diaValido(ctx.url.searchParams.get("hasta"), "hasta");
+  const dias = (Date.parse(hasta) - Date.parse(desde)) / 86400000;
+  if (dias < 0) throw new ErrorHttp(400, "dato_invalido", "La fecha final debe ser posterior a la inicial.");
+  if (dias > MAX_DIAS_AGENDA) throw new ErrorHttp(400, "dato_invalido", `Pide como máximo ${MAX_DIAS_AGENDA} días a la vez.`);
+  const { rows } = await enConsultorio(ctx.deps, sesion.consultorioId, (c) =>
+    c.query(
+      `SELECT ${COLUMNAS_CITA} FROM citas
+        WHERE eliminado_en IS NULL AND dia BETWEEN $1 AND $2 ORDER BY dia, creado_en LIMIT 5000`,
+      [desde, hasta],
+    ),
+  );
+  return json({ citas: rows });
+};
+
+const crearCita: Manejador = async (ctx) => {
+  const sesion = await leerSesion(ctx);
+  exigirModulo(sesion, "agenda");
+  exigirEscritura(sesion, ctx.deps);
+  const cuerpo = await leerCuerpo(ctx.req);
+  const id = uuid(cuerpo.id);
+  const dia = diaValido(cuerpo.dia, "dia");
+  const cifrado = sobre(cuerpo.cifrado, "cifrado", 100_000);
+  const fila = await enConsultorio(ctx.deps, sesion.consultorioId, async (c) => {
+    const { rows } = await c.query(
+      `INSERT INTO citas (id, consultorio_id, dia, cifrado, creado_por) VALUES ($1, $2, $3, $4, $5)
+       RETURNING ${COLUMNAS_CITA}`,
+      [id, sesion.consultorioId, dia, cifrado, sesion.usuarioId],
+    );
+    await bitacora(c, sesion, "cita_creada", id);
+    return rows[0];
+  });
+  return json({ cita: fila }, 201);
+};
+
+const actualizarCita: Manejador = async (ctx) => {
+  const sesion = await leerSesion(ctx);
+  exigirModulo(sesion, "agenda");
+  exigirEscritura(sesion, ctx.deps);
+  const id = uuid(ctx.parametros.id);
+  const cuerpo = await leerCuerpo(ctx.req);
+  const dia = diaValido(cuerpo.dia, "dia");
+  const cifrado = sobre(cuerpo.cifrado, "cifrado", 100_000);
+  const fila = await enConsultorio(ctx.deps, sesion.consultorioId, async (c) => {
+    const { rows } = await c.query(
+      `UPDATE citas SET dia = $2, cifrado = $3, actualizado_en = now() WHERE id = $1 AND eliminado_en IS NULL
+       RETURNING ${COLUMNAS_CITA}`,
+      [id, dia, cifrado],
+    );
+    if (!rows[0]) throw new ErrorHttp(404, "no_encontrado", "No encontramos esta cita.");
+    await bitacora(c, sesion, "cita_actualizada", id);
+    return rows[0];
+  });
+  return json({ cita: fila });
+};
+
+const eliminarCita: Manejador = async (ctx) => {
+  const sesion = await leerSesion(ctx);
+  exigirModulo(sesion, "agenda");
+  exigirEscritura(sesion, ctx.deps);
+  const id = uuid(ctx.parametros.id);
+  await enConsultorio(ctx.deps, sesion.consultorioId, async (c) => {
+    const { rowCount } = await c.query(`UPDATE citas SET eliminado_en = now() WHERE id = $1 AND eliminado_en IS NULL`, [id]);
+    if (!rowCount) throw new ErrorHttp(404, "no_encontrado", "No encontramos esta cita.");
+    await bitacora(c, sesion, "cita_eliminada", id);
   });
   return json({ ok: true });
 };
@@ -1606,6 +1732,10 @@ const RUTAS: Ruta[] = [
   ruta("GET", "/api/pacientes/:id/registros", listarRegistros),
   ruta("POST", "/api/pacientes/:id/registros", crearRegistros),
   ruta("POST", "/api/registros/:id/anular", anularRegistro),
+  ruta("GET", "/api/citas", listarCitas),
+  ruta("POST", "/api/citas", crearCita),
+  ruta("PUT", "/api/citas/:id", actualizarCita),
+  ruta("DELETE", "/api/citas/:id", eliminarCita),
   ruta("POST", "/api/familia", crearEnlaceFamilia),
   ruta("GET", "/api/familia/:id", leerEnlaceFamilia),
   ruta("DELETE", "/api/familia/:id", revocarEnlaceFamilia),

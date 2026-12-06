@@ -105,6 +105,7 @@ describe("privacidad y aislamiento", () => {
       `SELECT * FROM usuarios`,
       `SELECT * FROM recuperacion`,
       `SELECT * FROM enlaces_familia`,
+      `SELECT * FROM citas`,
       `SELECT marca FROM consultorios`,
       `UPDATE pacientes SET nombre_sellado = 'x'`,
       `DELETE FROM pacientes`,

@@ -115,3 +115,33 @@ export async function dibujarCurva({ indicador, sexo, nacimiento, semanas, corre
 }
 
 export const OPCIONES_INDICADOR = Object.entries(INDICADORES).map(([id, i]) => ({ id, nombre: i.nombre }));
+
+/**
+ * Última medida de cada indicador con su percentil y puntaje z (OMS), para el resumen del paciente.
+ * En prematuros se usa la edad corregida hasta los 2 años, igual que en la curva.
+ */
+export async function ultimosPuntajes({ sexo, nacimiento, semanas, medidas }) {
+  if (!nacimiento || !sexo) return {};
+  const oms = await cargar();
+  const sx = sexo === "F" ? "female" : "male";
+  const salida = {};
+  for (const [id, info] of Object.entries(INDICADORES)) {
+    const ultima = [...medidas].reverse().find((m) => Number.isFinite(m[info.campo]) && m[info.campo] > 0);
+    if (!ultima) continue;
+    const dias = edadDias(nacimiento, ultima.fecha);
+    const corregir = semanas && Number(semanas) < 37 && dias < 730;
+    const usados = corregir ? oms.correctedAgeInDays(dias, Number(semanas)) : dias;
+    const base = { nombre: info.nombre, unidad: info.unidad, valor: ultima[info.campo], fecha: ultima.fecha, corregida: !!corregir };
+    if (!(usados >= 0 && usados <= 1856)) {
+      salida[id] = base;
+      continue;
+    }
+    try {
+      const r = oms.evaluate(id, sx, ultima[info.campo], usados, { clamp: true });
+      salida[id] = { ...base, z: r.zScore, percentil: r.percentile };
+    } catch {
+      salida[id] = base;
+    }
+  }
+  return salida;
+}

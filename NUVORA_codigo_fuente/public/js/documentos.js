@@ -30,6 +30,7 @@ const GABINETE = [
 
 export const PLANTILLAS = {
   certificado: {
+    grupo: "Certificados y constancias",
     nombre: "Certificado médico",
     descripcion: "Estado de salud para escuela, trabajo, deporte o trámites.",
     titulo: "Certificado médico",
@@ -46,6 +47,7 @@ export const PLANTILLAS = {
       <p>Se extiende el presente a solicitud del interesado para ${c.finalidad}, el ${fecha(x.creado)}.</p>`,
   },
   constancia: {
+    grupo: "Certificados y constancias",
     nombre: "Constancia de asistencia",
     descripcion: "Justificante de que el paciente o su acompañante acudió a consulta.",
     titulo: "Constancia de asistencia a consulta",
@@ -65,6 +67,7 @@ export const PLANTILLAS = {
       <p>Se extiende la presente para los fines que al interesado convengan.</p>`,
   },
   incapacidad: {
+    grupo: "Certificados y constancias",
     nombre: "Incapacidad o reposo médico",
     descripcion: "Días de reposo con fechas y diagnóstico.",
     titulo: "Constancia de incapacidad médica",
@@ -88,6 +91,7 @@ export const PLANTILLAS = {
     },
   },
   referencia: {
+    grupo: "Consulta",
     nombre: "Referencia o interconsulta",
     descripcion: "Envío a otra especialidad o unidad con resumen clínico.",
     titulo: "Hoja de referencia e interconsulta",
@@ -108,6 +112,7 @@ export const PLANTILLAS = {
       <p class="chico">Agradeceré su valoración y la contrarreferencia con sus hallazgos y recomendaciones.</p>`,
   },
   laboratorio: {
+    grupo: "Estudios",
     nombre: "Solicitud de laboratorio",
     descripcion: "Estudios de laboratorio con diagnóstico e indicaciones.",
     titulo: "Solicitud de estudios de laboratorio",
@@ -123,6 +128,7 @@ export const PLANTILLAS = {
       ${par("Indicaciones", c.indicaciones)}`,
   },
   gabinete: {
+    grupo: "Estudios",
     nombre: "Solicitud de imagen y gabinete",
     descripcion: "Radiografía, ultrasonido, ECG, tomografía y otros.",
     titulo: "Solicitud de estudios de imagen y gabinete",
@@ -138,6 +144,7 @@ export const PLANTILLAS = {
       ${bloque("Región y detalles", c.region)}${bloque("Pregunta clínica", c.pregunta)}`,
   },
   consentimiento: {
+    grupo: "Otros documentos",
     nombre: "Consentimiento informado",
     descripcion: "Carta de consentimiento para un procedimiento, con riesgos y alternativas.",
     titulo: "Carta de consentimiento bajo información",
@@ -166,6 +173,7 @@ export const PLANTILLAS = {
       </div>`,
   },
   resumen: {
+    grupo: "Otros documentos",
     nombre: "Resumen clínico",
     descripcion: "Resumen del expediente para otro médico, aseguradora o el paciente.",
     titulo: "Resumen clínico",
@@ -183,6 +191,7 @@ export const PLANTILLAS = {
       ${bloque("Evolución y estudios", c.evolucion)}${bloque("Tratamiento", c.tratamiento)}${par("Pronóstico", c.pronostico)}`,
   },
   libre: {
+    grupo: "Otros documentos",
     nombre: "Documento libre",
     descripcion: "Carta, constancia o informe con tu propio texto.",
     titulo: null,
@@ -193,7 +202,203 @@ export const PLANTILLAS = {
     cie: true,
     contenido: (c, x) => h`${parrafos(c.texto)}${x.cie10.length ? par("Diagnóstico", textoCie(x.cie10)) : ""}`,
   },
+  urgencias: {
+    grupo: "Consulta",
+    nombre: "Nota inicial de urgencias",
+    descripcion: "Atención de urgencia con signos, valoración y pronóstico (NOM-004, 7.1).",
+    titulo: "Nota inicial de urgencias",
+    campos: [
+      { id: "fecha", etiqueta: "Fecha de atención", tipo: "date", requerido: true, hoy: true },
+      { id: "hora", etiqueta: "Hora", tipo: "time", ahora: true },
+      { id: "signos", etiqueta: "Signos vitales", tipo: "text", ancho: true, ejemplo: "FC 120, FR 30, Temp 38.2 °C, SatO₂ 96%, peso 12 kg" },
+      { id: "motivo", etiqueta: "Motivo de la atención", tipo: "textarea", requerido: true, ancho: true },
+      { id: "resumen", etiqueta: "Resumen del interrogatorio, exploración física y estado mental", tipo: "textarea", ancho: true },
+      { id: "estudios", etiqueta: "Resultados relevantes de estudios", tipo: "textarea", ancho: true },
+      { id: "tratamiento", etiqueta: "Tratamiento y destino del paciente", tipo: "textarea", ancho: true },
+      { id: "pronostico", etiqueta: "Pronóstico", tipo: "text", ancho: true, ejemplo: "Reservado a evolución" },
+    ],
+    cie: true,
+    contenido: (c, x) => h`
+      ${par("Fecha y hora", `${dia(c.fecha)}${c.hora ? `, ${c.hora} h` : ""}`)}${par("Signos vitales", c.signos)}
+      ${bloque("Motivo de la atención", c.motivo)}${bloque("Interrogatorio, exploración y estado mental", c.resumen)}
+      ${bloque("Estudios", c.estudios)}${x.cie10.length ? par("Diagnóstico", textoCie(x.cie10)) : ""}
+      ${bloque("Tratamiento y destino", c.tratamiento)}${par("Pronóstico", c.pronostico)}`,
+  },
+  ingreso: {
+    grupo: "Hospitalización",
+    modulo: "hospital",
+    nombre: "Nota de ingreso hospitalario",
+    descripcion: "Ingreso a UCIN, cuneros o piso con valoración inicial (NOM-004, 8.1).",
+    titulo: "Nota de ingreso hospitalario",
+    campos: [
+      { id: "fecha", etiqueta: "Fecha de ingreso", tipo: "date", requerido: true, hoy: true },
+      { id: "hora", etiqueta: "Hora", tipo: "time", ahora: true },
+      { id: "servicio", etiqueta: "Servicio", tipo: "select", opciones: ["UCIN", "Terapia intermedia neonatal", "Cuneros", "Pediatría", "Alojamiento conjunto", "Urgencias", "Otro"] },
+      { id: "cama", etiqueta: "Cama o cuna", tipo: "text" },
+      { id: "signos", etiqueta: "Signos vitales y somatometría", tipo: "text", ancho: true },
+      { id: "resumen", etiqueta: "Resumen del interrogatorio, exploración física y estado mental", tipo: "textarea", requerido: true, ancho: true },
+      { id: "estudios", etiqueta: "Resultados de estudios de laboratorio y gabinete", tipo: "textarea", ancho: true },
+      { id: "tratamiento", etiqueta: "Tratamiento e indicaciones", tipo: "textarea", ancho: true },
+      { id: "pronostico", etiqueta: "Pronóstico", tipo: "text", ancho: true, ejemplo: "Reservado a evolución" },
+    ],
+    cie: true,
+    contenido: (c, x) => h`
+      ${par("Ingreso", `${dia(c.fecha)}${c.hora ? `, ${c.hora} h` : ""}`)}${par("Servicio", [c.servicio, c.cama && `cama ${c.cama}`].filter(Boolean).join(", "))}
+      ${par("Signos vitales y somatometría", c.signos)}
+      ${bloque("Interrogatorio, exploración física y estado mental", c.resumen)}${bloque("Estudios", c.estudios)}
+      ${x.cie10.length ? par("Diagnósticos de ingreso", textoCie(x.cie10)) : ""}
+      ${bloque("Tratamiento e indicaciones", c.tratamiento)}${par("Pronóstico", c.pronostico)}`,
+  },
+  evolucion_hosp: {
+    grupo: "Hospitalización",
+    modulo: "hospital",
+    nombre: "Nota de evolución hospitalaria",
+    descripcion: "Nota diaria del paciente internado (NOM-004, 8.3).",
+    titulo: "Nota de evolución hospitalaria",
+    campos: [
+      { id: "fecha", etiqueta: "Fecha", tipo: "date", requerido: true, hoy: true },
+      { id: "hora", etiqueta: "Hora", tipo: "time", ahora: true },
+      { id: "dia_estancia", etiqueta: "Día de estancia", tipo: "number", min: 1, max: 999 },
+      { id: "cama", etiqueta: "Cama o cuna", tipo: "text" },
+      { id: "signos", etiqueta: "Signos vitales y somatometría", tipo: "text", ancho: true },
+      { id: "balance", etiqueta: "Ingresos, egresos y uresis", tipo: "text", ancho: true, ejemplo: "Ingresos 150 ml/kg/d, uresis 3 ml/kg/h" },
+      { id: "evolucion", etiqueta: "Evolución y actualización del cuadro clínico", tipo: "textarea", requerido: true, ancho: true },
+      { id: "estudios", etiqueta: "Resultados relevantes de estudios", tipo: "textarea", ancho: true },
+      { id: "tratamiento", etiqueta: "Indicaciones médicas (dosis, vía y periodicidad)", tipo: "textarea", ancho: true },
+      { id: "pronostico", etiqueta: "Pronóstico", tipo: "text", ancho: true },
+    ],
+    cie: true,
+    contenido: (c, x) => h`
+      ${par("Fecha y hora", `${dia(c.fecha)}${c.hora ? `, ${c.hora} h` : ""}`)}${par("Día de estancia", c.dia_estancia)}${par("Cama", c.cama)}
+      ${par("Signos vitales y somatometría", c.signos)}${par("Balance", c.balance)}
+      ${bloque("Evolución", c.evolucion)}${bloque("Estudios", c.estudios)}
+      ${x.cie10.length ? par("Diagnósticos", textoCie(x.cie10)) : ""}
+      ${bloque("Indicaciones", c.tratamiento)}${par("Pronóstico", c.pronostico)}`,
+  },
+  egreso: {
+    grupo: "Hospitalización",
+    modulo: "hospital",
+    nombre: "Nota de egreso hospitalario",
+    descripcion: "Alta con resumen, manejo y plan de vigilancia (NOM-004, 8.9).",
+    titulo: "Nota de egreso hospitalario",
+    campos: [
+      { id: "fecha_ingreso", etiqueta: "Fecha de ingreso", tipo: "date", requerido: true },
+      { id: "fecha_egreso", etiqueta: "Fecha de egreso", tipo: "date", requerido: true, hoy: true },
+      { id: "motivo", etiqueta: "Motivo del egreso", tipo: "select", opciones: ["Mejoría", "Curación", "Alta voluntaria", "Traslado a otra unidad", "Defunción"] },
+      { id: "evolucion", etiqueta: "Resumen de la evolución y estado actual", tipo: "textarea", requerido: true, ancho: true },
+      { id: "manejo", etiqueta: "Manejo durante la estancia", tipo: "textarea", ancho: true },
+      { id: "pendientes", etiqueta: "Problemas clínicos pendientes", tipo: "textarea", ancho: true },
+      { id: "plan", etiqueta: "Plan de manejo y tratamiento", tipo: "textarea", ancho: true },
+      { id: "recomendaciones", etiqueta: "Recomendaciones para la vigilancia ambulatoria", tipo: "textarea", ancho: true },
+      { id: "pronostico", etiqueta: "Pronóstico", tipo: "text", ancho: true },
+    ],
+    cie: true,
+    contenido: (c, x) => h`
+      ${par("Ingreso", dia(c.fecha_ingreso))}${par("Egreso", dia(c.fecha_egreso))}${par("Motivo del egreso", c.motivo)}
+      ${x.cie10.length ? par("Diagnósticos finales", textoCie(x.cie10)) : ""}
+      ${bloque("Resumen de la evolución", c.evolucion)}${bloque("Manejo durante la estancia", c.manejo)}
+      ${bloque("Problemas pendientes", c.pendientes)}${bloque("Plan", c.plan)}${bloque("Recomendaciones", c.recomendaciones)}${par("Pronóstico", c.pronostico)}`,
+  },
+  defuncion: {
+    grupo: "Hospitalización",
+    modulo: "hospital",
+    nombre: "Nota de defunción",
+    descripcion: "Causas conforme al certificado y folio (NOM-004, 10.5).",
+    titulo: "Nota de defunción",
+    campos: [
+      { id: "fecha", etiqueta: "Fecha", tipo: "date", requerido: true, hoy: true },
+      { id: "hora", etiqueta: "Hora de la defunción", tipo: "time" },
+      { id: "causas", etiqueta: "Causas de la muerte, como en el certificado de defunción", tipo: "textarea", requerido: true, ancho: true },
+      { id: "folio", etiqueta: "Folio del certificado de defunción", tipo: "text" },
+      { id: "necropsia", etiqueta: "Necropsia", tipo: "select", opciones: ["No solicitada", "Solicitada y autorizada", "Solicitada y no autorizada"] },
+      { id: "vigilancia", etiqueta: "¿Causa sujeta a vigilancia epidemiológica?", tipo: "select", opciones: ["No", "Sí, se notificó"] },
+    ],
+    contenido: (c) => h`
+      ${par("Fecha y hora", `${dia(c.fecha)}${c.hora ? `, ${c.hora} h` : ""}`)}${bloque("Causas de la muerte", c.causas)}
+      ${par("Folio del certificado", c.folio)}${par("Necropsia", c.necropsia)}${par("Vigilancia epidemiológica", c.vigilancia)}`,
+  },
+  nacimiento: {
+    grupo: "Neonatología",
+    modulo: "pediatria",
+    nombre: "Nota de nacimiento",
+    descripcion: "Atención inmediata del recién nacido, Apgar, somatometría y manejo (NOM-007).",
+    titulo: "Nota de nacimiento",
+    campos: [
+      { id: "fecha", etiqueta: "Fecha de nacimiento", tipo: "date", requerido: true, hoy: true },
+      { id: "hora", etiqueta: "Hora de nacimiento", tipo: "time" },
+      { id: "lugar", etiqueta: "Hospital o lugar", tipo: "text" },
+      { id: "via", etiqueta: "Vía de nacimiento", tipo: "select", opciones: ["Parto eutócico", "Cesárea", "Parto instrumentado"] },
+      { id: "indicacion", etiqueta: "Indicación de la cesárea, si la hubo", tipo: "text" },
+      { id: "madre", etiqueta: "Nombre de la madre", tipo: "text" },
+      { id: "edad_materna", etiqueta: "Edad materna (años)", tipo: "number", min: 10, max: 60 },
+      { id: "gesta", etiqueta: "Gestas, partos, cesáreas y abortos", tipo: "text", ejemplo: "G2 P1 C0 A0" },
+      { id: "control_prenatal", etiqueta: "Control prenatal", tipo: "text" },
+      { id: "grupo_materno", etiqueta: "Grupo y Rh materno", tipo: "text" },
+      { id: "serologias", etiqueta: "Serologías maternas (VIH, sífilis, hepatitis B)", tipo: "text" },
+      { id: "membranas", etiqueta: "Ruptura de membranas y líquido amniótico", tipo: "text" },
+      { id: "sexo", etiqueta: "Sexo", tipo: "select", opciones: ["Femenino", "Masculino", "Indeterminado"] },
+      { id: "semanas", etiqueta: "Edad gestacional (semanas)", tipo: "number", min: 20, max: 44 },
+      { id: "apgar1", etiqueta: "Apgar al minuto", tipo: "number", min: 0, max: 10 },
+      { id: "apgar5", etiqueta: "Apgar a los 5 minutos", tipo: "number", min: 0, max: 10 },
+      { id: "silverman", etiqueta: "Silverman-Andersen", tipo: "number", min: 0, max: 10 },
+      { id: "peso", etiqueta: "Peso (g)", tipo: "number", min: 200, max: 7000 },
+      { id: "talla", etiqueta: "Longitud (cm)", tipo: "text" },
+      { id: "pc", etiqueta: "Perímetro cefálico (cm)", tipo: "text" },
+      { id: "reanimacion", etiqueta: "Reanimación neonatal", tipo: "textarea", ancho: true },
+      { id: "exploracion", etiqueta: "Exploración física", tipo: "textarea", ancho: true },
+      { id: "procedimientos", etiqueta: "Procedimientos (pinzamiento del cordón, vitamina K, profilaxis oftálmica, vacunas, piel con piel)", tipo: "textarea", ancho: true },
+      { id: "plan", etiqueta: "Plan", tipo: "textarea", ancho: true },
+      { id: "pronostico", etiqueta: "Pronóstico", tipo: "text", ancho: true },
+    ],
+    cie: true,
+    contenido: (c, x) => h`
+      <div class="hoja-bloque"><strong>Nacimiento</strong><p>${dia(c.fecha)}${c.hora ? `, ${c.hora} h` : ""}${c.lugar ? `, ${c.lugar}` : ""}. ${c.via ?? ""}${c.indicacion ? ` (indicación: ${c.indicacion})` : ""}.</p></div>
+      ${c.madre || c.edad_materna || c.gesta ? h`<div class="hoja-bloque"><strong>Datos maternos</strong><p>${[c.madre, c.edad_materna && `${c.edad_materna} años`, c.gesta, c.control_prenatal && `control prenatal: ${c.control_prenatal}`, c.grupo_materno && `grupo y Rh ${c.grupo_materno}`, c.serologias && `serologías: ${c.serologias}`, c.membranas].filter(Boolean).join(". ")}.</p></div>` : ""}
+      <div class="hoja-bloque"><strong>Recién nacido</strong><p>${[c.sexo, c.semanas && `${c.semanas} semanas de gestación`, (c.apgar1 || c.apgar5) && `Apgar ${c.apgar1 ?? "—"}/${c.apgar5 ?? "—"}`, c.silverman !== "" && c.silverman !== undefined && `Silverman-Andersen ${c.silverman}`].filter(Boolean).join(". ")}.</p>
+      <p>${[c.peso && `Peso ${c.peso} g`, c.talla && `longitud ${c.talla} cm`, c.pc && `perímetro cefálico ${c.pc} cm`].filter(Boolean).join(", ")}${c.peso || c.talla || c.pc ? "." : ""}</p></div>
+      ${bloque("Reanimación neonatal", c.reanimacion)}${bloque("Exploración física", c.exploracion)}${bloque("Procedimientos", c.procedimientos)}
+      ${x.cie10.length ? par("Diagnósticos", textoCie(x.cie10)) : ""}${bloque("Plan", c.plan)}${par("Pronóstico", c.pronostico)}`,
+  },
+  egreso_rn: {
+    grupo: "Neonatología",
+    modulo: "pediatria",
+    nombre: "Nota de egreso del recién nacido",
+    descripcion: "Alta con peso, alimentación, tamices, vacunas y signos de alarma.",
+    titulo: "Nota de egreso del recién nacido",
+    campos: [
+      { id: "fecha_ingreso", etiqueta: "Fecha de nacimiento o ingreso", tipo: "date", requerido: true },
+      { id: "fecha_egreso", etiqueta: "Fecha de egreso", tipo: "date", requerido: true, hoy: true },
+      { id: "motivo", etiqueta: "Motivo del egreso", tipo: "select", opciones: ["Alta por buena evolución", "Mejoría", "Traslado", "Alta voluntaria"] },
+      { id: "peso_nacer", etiqueta: "Peso al nacer (g)", tipo: "number", min: 200, max: 7000 },
+      { id: "peso_egreso", etiqueta: "Peso al egreso (g)", tipo: "number", min: 200, max: 9000 },
+      { id: "alimentacion", etiqueta: "Alimentación", tipo: "text", ancho: true, ejemplo: "Lactancia materna exclusiva a libre demanda" },
+      { id: "ictericia", etiqueta: "Ictericia y bilirrubinas", tipo: "text", ancho: true },
+      { id: "tamiz", etiqueta: "Tamiz metabólico, auditivo y cardiológico", tipo: "textarea", ancho: true },
+      { id: "vacunas", etiqueta: "Vacunas aplicadas", tipo: "text", ancho: true, ejemplo: "BCG y hepatitis B" },
+      { id: "evolucion", etiqueta: "Resumen de la evolución", tipo: "textarea", ancho: true },
+      { id: "pendientes", etiqueta: "Problemas pendientes", tipo: "textarea", ancho: true },
+      { id: "recomendaciones", etiqueta: "Recomendaciones y signos de alarma", tipo: "textarea", ancho: true },
+      { id: "cita", etiqueta: "Cita de control", tipo: "text", ancho: true },
+      { id: "pronostico", etiqueta: "Pronóstico", tipo: "text", ancho: true },
+    ],
+    cie: true,
+    contenido: (c, x) => {
+      const pn = Number(c.peso_nacer);
+      const pe = Number(c.peso_egreso);
+      const cambio = pn > 0 && pe > 0 ? (((pe - pn) / pn) * 100).toFixed(1) : null;
+      return h`
+        ${par("Nacimiento o ingreso", dia(c.fecha_ingreso))}${par("Egreso", dia(c.fecha_egreso))}${par("Motivo", c.motivo)}
+        ${pn || pe ? par("Peso", `al nacer ${pn || "—"} g, al egreso ${pe || "—"} g${cambio !== null ? ` (${cambio > 0 ? "+" : ""}${cambio}% respecto al nacimiento)` : ""}`) : ""}
+        ${par("Alimentación", c.alimentacion)}${par("Ictericia", c.ictericia)}${bloque("Tamices", c.tamiz)}${par("Vacunas aplicadas", c.vacunas)}
+        ${x.cie10.length ? par("Diagnósticos finales", textoCie(x.cie10)) : ""}
+        ${bloque("Evolución", c.evolucion)}${bloque("Problemas pendientes", c.pendientes)}${bloque("Recomendaciones y signos de alarma", c.recomendaciones)}
+        ${par("Cita de control", c.cita)}${par("Pronóstico", c.pronostico)}`;
+    },
+  },
 };
+
+/** Orden en que se muestran los grupos de plantillas. */
+export const GRUPOS_DOCUMENTO = ["Consulta", "Hospitalización", "Neonatología", "Estudios", "Certificados y constancias", "Otros documentos"];
 
 export const tituloDocumento = (doc) => doc.titulo || PLANTILLAS[doc.plantilla]?.titulo || PLANTILLAS[doc.plantilla]?.nombre || "Documento médico";
 
@@ -208,10 +413,13 @@ export function contenidoDocumento(doc, { paciente, creado }) {
 /** Campos del formulario para una plantilla. */
 export function camposPlantilla(id, valores = {}) {
   const plantilla = PLANTILLAS[id];
-  const hoy = new Date().toISOString().slice(0, 10);
+  const ahora = new Date();
+  const dos = (n) => String(n).padStart(2, "0");
+  const hoy = `${ahora.getFullYear()}-${dos(ahora.getMonth() + 1)}-${dos(ahora.getDate())}`;
+  const hora = `${dos(ahora.getHours())}:${dos(ahora.getMinutes())}`;
   return plantilla.campos.map((c) => {
     const nombre = `doc_${c.id}`;
-    const valor = valores[c.id] ?? (c.hoy ? hoy : "");
+    const valor = valores[c.id] ?? (c.hoy ? hoy : c.ahora ? hora : "");
     const clase = c.ancho ? "campo ancho" : "campo";
     if (c.tipo === "textarea") {
       return h`<label class="${clase}">${c.etiqueta}<textarea id="${nombre}" name="${nombre}" ${c.requerido ? "required" : ""} ${c.alto ? crudo('rows="10"') : ""} placeholder="${c.ejemplo ?? ""}">${valor}</textarea></label>`;

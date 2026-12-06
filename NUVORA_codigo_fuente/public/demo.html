@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NUVORA: demostración</title>
 <link rel="stylesheet" href="/css/sigilo.css">
+<link rel="stylesheet" href="/css/expediente.css">
 </head>
 <body>
 <div class="cinta-demo">
@@ -29,7 +30,7 @@
   <section class="heroe">
     <div class="pila">
       <h1>El expediente clínico que solo tu consultorio puede leer.</h1>
-      <p class="entrada">Notas de evolución, recetas con tu logo y curvas de crecimiento. Todo se cifra en tu navegador antes de guardarse. Nuestro equipo y nuestra nube solo reciben texto ilegible.</p>
+      <p class="entrada">Notas de evolución, recetas con tu logo, agenda, curvas de crecimiento, vacunas y notas de hospital. Todo se cifra en tu navegador antes de guardarse. Nuestro equipo y nuestra nube solo reciben texto ilegible.</p>
       <div class="fila">
         <a class="boton" href="#planes">Ver planes</a>
         <a class="boton secundario" href="/demo.html" data-demo>Probar la demostración</a>
@@ -86,7 +87,13 @@
   <div class="rejilla" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px">
     <div class="pila-chica"><h3>Notas que conservan su historia</h3><p class="tenue">Una nota guardada no se altera. Si te equivocas, la anulas y queda visible, con hora puesta por el servidor.</p></div>
     <div class="pila-chica"><h3>Recetas con tu marca</h3><p class="tenue">Tu logo, tus colores y tus cédulas. Lista para imprimir o guardar en PDF desde la nota.</p></div>
-    <div class="pila-chica"><h3>Un usuario por persona</h3><p class="tenue">Cada médico y asistente entra con su contraseña. Quien asiste registra medidas, pero no lee notas clínicas.</p></div>
+    <div class="pila-chica"><h3>Un usuario por persona</h3><p class="tenue">Cada médico y asistente entra con su contraseña. Quien asiste lleva la agenda y registra medidas, signos y vacunas, pero no lee notas clínicas.</p></div>
+    <div class="pila-chica"><h3>Agenda y cobros</h3><p class="tenue">Tu semana de citas, confirmación y recordatorio por WhatsApp con un toque, costo de la consulta, liga de pago y registro de lo cobrado. El servidor solo sabe qué día hay cita; quién, a qué hora y por qué viaja cifrado.</p></div>
+    <div class="pila-chica"><h3>Signos vitales por edad</h3><p class="tenue">Temperatura, frecuencias, saturación, presión con media calculada y glucosa. La frecuencia cardiaca y la respiratoria se marcan cuando salen del rango PALS para la edad; el criterio clínico sigue siendo tuyo.</p></div>
+    <div class="pila-chica"><h3>Desarrollo con la prueba EDI</h3><p class="tenue">Capturas el resultado de cada área con la edad corregida. NUVORA propone la calificación global con las reglas del manual de la Secretaría de Salud y tú la confirmas.</p></div>
+    <div class="pila-chica"><h3>Cartilla de vacunación</h3><p class="tenue">El esquema del Programa Nacional de Vacunación con la fecha que le toca a cada dosis, aviso de las atrasadas, recordatorio por WhatsApp y cartilla lista para imprimir.</p></div>
+    <div class="pila-chica"><h3>Hospital y UCIN</h3><p class="tenue">Censo de internados con servicio, cama y días de estancia. Notas de ingreso, evolución, egreso y defunción con la estructura de la NOM-004.</p></div>
+    <div class="pila-chica"><h3>Nacimientos</h3><p class="tenue">Registra al recién nacido en un paso: nota de nacimiento con Apgar, Silverman-Andersen y somatometría, y nota de egreso con tamices y vacunas.</p></div>
     <div class="pila-chica"><h3>Curvas de crecimiento OMS</h3><p class="tenue">Peso, talla, perímetro cefálico e IMC, con percentil, puntaje z y edad corregida para prematuros. Calculadas con los patrones publicados por la OMS, que no avala este producto.</p></div>
     <div class="pila-chica"><h3>Enlace para la familia</h3><p class="tenue">Envía la receta por WhatsApp con un enlace cifrado que vence. Puedes revocarlo cuando quieras.</p></div>
     <div class="pila-chica"><h3>Tus datos siguen siendo tuyos</h3><p class="tenue">Exporta todo cuando quieras. Si dejas de pagar, conservas el acceso de lectura y exportación.</p></div>
@@ -117,6 +124,10 @@
       <tr><td>Bitácora y exportación completa</td><td>Sí</td><td>Sí</td><td>Sí</td></tr>
       <tr><td>Curvas de crecimiento OMS</td><td>No</td><td>Sí</td><td>Sí</td></tr>
       <tr><td>Enlace para la familia</td><td>No</td><td>Sí</td><td>Sí</td></tr>
+      <tr><td>Agenda, cobros y recordatorios por WhatsApp</td><td>Sí</td><td>Sí</td><td>Sí</td></tr>
+      <tr><td>Signos vitales con rangos por edad</td><td>Sí</td><td>Sí</td><td>Sí</td></tr>
+      <tr><td>Desarrollo (EDI), cartilla de vacunación y nacimientos</td><td>No</td><td>Sí</td><td>Sí</td></tr>
+      <tr><td>Hospital y UCIN</td><td>No</td><td>Sí</td><td>Sí</td></tr>
       <tr><td></td>
         <td><button class="boton" data-comprar="esencial" aria-label="Contratar plan Esencial">Contratar</button></td>
         <td><button class="boton" data-comprar="profesional" aria-label="Contratar plan Profesional">Contratar</button></td>
@@ -129,6 +140,7 @@
 <section class="seccion"><div class="envoltura">
   <h2 class="titulo">Preguntas frecuentes</h2>
   <details><summary>¿Qué ve exactamente el equipo de soporte?</summary><p>El nombre del paciente, y la fecha y hora de su última consulta y de su última receta. No puede abrir notas, diagnósticos, medicamentos ni fichas, porque no tiene la llave. Cada vez que abre la lista debe escribir un motivo, y tú lo ves en tu bitácora.</p></details>
+  <details><summary>¿La agenda también va cifrada?</summary><p>Sí. De cada cita el servidor solo conoce el día, para poder mostrarte tu semana. El paciente, la hora, el motivo, el teléfono y el pago se cifran en tu navegador como el resto del expediente.</p></details>
   <details><summary>¿Y si olvido mi contraseña?</summary><p>Si eres titular, la recuperas con tu código de recuperación. A médicos y asistentes se las restablece el titular. Si el titular pierde contraseña y código, nadie puede abrir esos expedientes, ni nosotros. Ese es el costo real de esta privacidad, por eso te pedimos guardar el código y hacer respaldos.</p></details>
   <details><summary>¿Qué tarjetas aceptan?</summary><p>Visa, Mastercard, American Express y Carnet, además de SPEI y efectivo en tiendas. Las tarjetas empresariales o de prepago funcionan si su emisor las permite en compras en línea. Las de vales de despensa están limitadas por su reglamento a la compra de despensa, así que el emisor puede rechazarlas.</p></details>
   <details><summary>¿Dónde se guardan mis datos?</summary><p>En la nube de nuestro proveedor, en Estados Unidos. El contenido clínico llega ya cifrado. El servidor sí conoce datos de tu cuenta, cuántos pacientes tienes, las fechas de actividad y el tamaño de la información. Los nombres de pacientes se guardan sellados y solo se abren en el navegador de un agente de soporte.</p></details>

@@ -112,7 +112,7 @@ La página es `/fundadores.html`. Un enlace de QR o de anuncio puede llevar su o
 
 ## Marca
 
-El logotipo está en `public/img/` (completo e ícono) y las tipografías, Montserrat e Inter, en `public/fonts/` con sus licencias OFL. Los colores están en las variables de `public/css/sigilo.css`. El logotipo no lleva el símbolo ®: la marca aún no está registrada. Agrégalo solo cuando el IMPI conceda el registro; mientras tanto puedes usar ™.
+El logotipo está en `public/img/` (completo e ícono) y las tipografías, Montserrat, Inter y Fredoka (títulos del expediente), en `public/fonts/` con sus licencias OFL. El diseño del expediente está en `public/css/expediente.css`, limitado a la clase `.nv`, y los íconos en `public/js/iconos.js`. Los colores están en las variables de `public/css/sigilo.css`. El logotipo no lleva el símbolo ®: la marca aún no está registrada. Agrégalo solo cuando el IMPI conceda el registro; mientras tanto puedes usar ™.
 
 ## Herramientas clínicas
 
@@ -121,8 +121,12 @@ El logotipo está en `public/img/` (completo e ícono) y las tipografías, Monts
 | Catálogo CIE-10 (14,502 códigos en español) | `public/js/datos/cie10.js`, generado | `npm run construir:cie10` desde el paquete `cie10` (MIT) más las actualizaciones de la OMS que agrega `scripts/construir-cie10.mjs` |
 | Guías de práctica clínica por diagnóstico | `public/js/datos/guias.js` | Enlaces a la página de versión vigente de cada organismo y búsquedas siempre al día (GPC de CENETEC/IMSS, PubMed últimos 5 años, NICE) |
 | Catálogo de medicamentos (genérico, grupo, vía y presentaciones) | `public/js/datos/medicamentos.js` | A mano. No incluye dosis ni verifica nada |
-| Documentos médicos | `public/js/documentos.js` | Plantillas: certificado, constancia, incapacidad, referencia, laboratorio, gabinete, consentimiento, resumen y libre |
-| Diseño de recetas y documentos | `public/js/receta.js` | Colores, 12 tipografías, dos logos con posición y tamaño, marca de agua, firma, estilo de encabezado y papel. El servidor valida las opciones en `limpiarMarca` |
+| Documentos médicos | `public/js/documentos.js` | Plantillas: certificado, constancia, incapacidad, referencia, laboratorio, gabinete, consentimiento, resumen, libre y urgencias; con el módulo `hospital`, ingreso, evolución hospitalaria, egreso y defunción; con `pediatria`, nacimiento y egreso del recién nacido |
+| Cartilla de vacunación | `public/js/vacunas.js` | A mano, con el esquema del PRONAM de Vacunación a lo largo de la vida (CSG). Revisa la fuente en cada actualización del Consejo |
+| Prueba EDI | `public/js/desarrollo.js` | Grupos de edad y reglas de calificación global por bloques del manual de la Secretaría de Salud (2013). No reproduce los reactivos: el médico captura el color de cada área |
+| Signos vitales | `public/js/signos.js` | Rangos normales de FC en vigilia y FR por edad de las tablas PALS. Solo marcan valores fuera de rango; no sugieren tratamiento |
+| Agenda y cobros | `public/js/agenda.js` | Mensajes de WhatsApp, archivo de calendario y métodos de pago. Cada cita se cifra; el servidor solo guarda el día (`citas.dia`) |
+| Diseño de recetas y documentos | `public/js/receta.js` | Colores, 13 tipografías, dos logos con posición y tamaño, marca de agua, firma, estilo de encabezado y papel. El servidor valida las opciones en `limpiarMarca` |
 
 La búsqueda CIE-10 corre en el navegador: el diagnóstico no se envía a nadie para buscarlo. Al abrir una guía solo viaja el nombre del diagnóstico.
 

@@ -3,14 +3,19 @@
 import { ErrorApi } from "../public/js/api.js";
 import * as cripto from "../public/js/cripto.js";
 
+const BASE = ["notas", "recetas", "marca", "exportar", "bitacora", "agenda"];
+const COMPLETO = [...BASE, "crecimiento", "familia", "pediatria", "hospital"];
 const PLANES = {
-  esencial: { nombre: "Esencial", precios: { mensual: 34900, anual: 349000 }, medicos: 1, asistentes: 1, modulos: ["notas", "recetas", "marca", "exportar", "bitacora"] },
-  profesional: { nombre: "Profesional", precios: { mensual: 54900, anual: 549000 }, medicos: 1, asistentes: 2, modulos: ["notas", "recetas", "marca", "exportar", "bitacora", "crecimiento", "familia"] },
-  clinica: { nombre: "Clínica", precios: { mensual: 149000, anual: 1490000 }, medicos: 5, asistentes: 5, modulos: ["notas", "recetas", "marca", "exportar", "bitacora", "crecimiento", "familia"] },
+  esencial: { nombre: "Esencial", precios: { mensual: 34900, anual: 349000 }, medicos: 1, asistentes: 1, modulos: BASE },
+  profesional: { nombre: "Profesional", precios: { mensual: 54900, anual: 549000 }, medicos: 1, asistentes: 2, modulos: COMPLETO },
+  clinica: { nombre: "Clínica", precios: { mensual: 149000, anual: 1490000 }, medicos: 5, asistentes: 5, modulos: COMPLETO },
 };
 
 const dias = (n) => new Date(Date.now() - n * 86400000).toISOString();
-const fechaIso = (n) => dias(n).slice(0, 10);
+const dos = (n) => String(n).padStart(2, "0");
+const local = (f) => `${f.getFullYear()}-${dos(f.getMonth() + 1)}-${dos(f.getDate())}`;
+/** Fecha local AAAA-MM-DD de hace n días (negativo: en el futuro). */
+const fechaIso = (n) => local(new Date(Date.now() - n * 86400000));
 
 export async function crearServidorDemo() {
   const par = await cripto.nuevoParSoporte();
@@ -30,7 +35,19 @@ export async function crearServidorDemo() {
     puede_escribir: true,
     renovacion: "automatica",
     pagado_hasta: new Date(Date.now() + 22 * 86400000).toISOString(),
-    marca: { color_primario: "#447DC0", medico_nombre: "Dra. Elena Ejemplo", especialidad: "Pediatría", cedulas: "0000000 / 0000001", institucion: "Datos ficticios", domicilio: "Calle Ejemplo 123, Ciudad de muestra", telefono: "000 000 0000" },
+    marca: {
+      color_primario: "#2066B3",
+      color_acento: "#E57C58",
+      medico_nombre: "Dra. Elena Ejemplo",
+      especialidad: "Pediatría y neonatología",
+      cedulas: "0000000 / 0000001",
+      institucion: "Datos ficticios",
+      domicilio: "Calle Ejemplo 123, Ciudad de muestra",
+      telefono: "000 000 0000",
+      costo_consulta: 900,
+      liga_pago: "https://pagos.ejemplo.test/consulta",
+      whatsapp: "000 000 0000",
+    },
     modulos: PLANES.profesional.modulos,
     limites: { medicos: 1, asistentes: 2 },
   };
@@ -40,6 +57,7 @@ export async function crearServidorDemo() {
   const usuarios = [{ ...usuario, ultimo_acceso: dias(0), creado_en: dias(120), desactivado_en: null }];
   const pacientes = [];
   const registros = [];
+  const citas = [];
   const bitacora = [];
   const bitacoraSoporte = [];
   const pagos = [
@@ -116,6 +134,83 @@ export async function crearServidorDemo() {
     const id = await sembrarPaciente({ nombres, apellido1, apellido2, nacimiento: fechaIso(nacDias), sexo, tutor: "Responsable de ejemplo" });
     await visita(id, hace, { motivo: "Control del niño sano", evolucion: "Sin síntomas.", exploracion: "Sin alteraciones.", diagnosticos: "Niño sano", plan: "Cita de seguimiento." }, {});
   }
+
+  async function vacuna(pacienteId, id, nombre, dosis, hace) {
+    await sembrarRegistro(pacienteId, "vacuna", { ...autor, vacuna: id, nombre, dosis, fecha: fechaIso(hace), lote: `L${String(1000 + hace).slice(-4)}` }, hace);
+  }
+  async function signos(pacienteId, hace, valores) {
+    await sembrarRegistro(pacienteId, "somatometria", { ...autor, fecha: dias(hace), ...valores }, hace);
+  }
+  const documento = (pacienteId, plantilla, titulo, campos, hace, cie10 = []) => sembrarRegistro(pacienteId, "documento", { ...autor, plantilla, titulo, campos, cie10 }, hace);
+
+  // Mateo: cartilla al corriente hasta los 7 meses y una prueba EDI con edad corregida.
+  for (const [id, nombre, dosis, hace] of [
+    ["bcg", "BCG", 1, 299], ["hepatitis_b", "Hepatitis B", 1, 300],
+    ["hexavalente", "Hexavalente acelular (DPaT, VIP, Hib, HB)", 1, 238], ["rotavirus", "Rotavirus", 1, 238], ["neumococo", "Neumocócica conjugada", 1, 238],
+    ["hexavalente", "Hexavalente acelular (DPaT, VIP, Hib, HB)", 2, 177], ["rotavirus", "Rotavirus", 2, 177], ["neumococo", "Neumocócica conjugada", 2, 177],
+    ["hexavalente", "Hexavalente acelular (DPaT, VIP, Hib, HB)", 3, 116], ["influenza", "Influenza", 1, 116], ["covid19", "COVID-19", 1, 116],
+    ["influenza", "Influenza", 2, 86],
+  ]) await vacuna(mateo, id, nombre, dosis, hace);
+  await sembrarRegistro(mateo, "desarrollo", {
+    ...autor, prueba: "EDI", fecha: fechaIso(12), grupo: 6, dias_cronologica: 288, dias_corregida: 239, corregida: true,
+    areas: { mg: "verde", mf: "verde", le: "amarillo", so: "verde", co: "verde" }, neuro: "verde", alarma: "verde", alertas: 0, frb: 1,
+    resultado_sugerido: { color: "amarillo", texto: "Rezago en el desarrollo", razones: ["Área en amarillo: Lenguaje"] },
+    resultado: { color: "amarillo", texto: "Rezago en el desarrollo" },
+    observaciones: "Balbuceo escaso para su edad corregida.", plan: "Estimulación del lenguaje en casa y nueva evaluación en 3 meses.",
+  }, 12);
+  await signos(mateo, 12, { fc: "128", fr: "34", temperatura: "36.7", sat: "98" });
+
+  // Valeria: le falta la hepatitis A de los 18 meses.
+  for (const [id, nombre, dosis, hace] of [
+    ["bcg", "BCG", 1, 830], ["hepatitis_b", "Hepatitis B", 1, 830],
+    ["hexavalente", "Hexavalente acelular (DPaT, VIP, Hib, HB)", 1, 769], ["hexavalente", "Hexavalente acelular (DPaT, VIP, Hib, HB)", 2, 708], ["hexavalente", "Hexavalente acelular (DPaT, VIP, Hib, HB)", 3, 647], ["hexavalente", "Hexavalente acelular (DPaT, VIP, Hib, HB)", 4, 282],
+    ["rotavirus", "Rotavirus", 1, 769], ["rotavirus", "Rotavirus", 2, 708],
+    ["neumococo", "Neumocócica conjugada", 1, 769], ["neumococo", "Neumocócica conjugada", 2, 708], ["neumococo", "Neumocócica conjugada", 3, 464],
+    ["influenza", "Influenza", 1, 647], ["influenza", "Influenza", 2, 617], ["covid19", "COVID-19", 1, 647], ["covid19", "COVID-19", 2, 617],
+    ["srp", "SRP (sarampión, rubéola y parotiditis)", 1, 464], ["srp", "SRP (sarampión, rubéola y parotiditis)", 2, 282],
+  ]) await vacuna(valeria, id, nombre, dosis, hace);
+  await signos(valeria, 5, { fc: "148", fr: "32", temperatura: "38.1", sat: "97", peso: "12.4" });
+
+  // Recién nacido prematuro internado en la UCIN.
+  const nacRn = fechaIso(6);
+  const rn = await sembrarPaciente({
+    nombres: "Recién nacido", apellido1: "Pérez", apellido2: "Gómez", nacimiento: nacRn, sexo: "M", semanas: "34",
+    peso_nacer: "2.100", talla_nacer: "44", pc_nacer: "31", hora_nacimiento: "04:35", via_nacimiento: "Cesárea", lugar_nacimiento: "Hospital de ejemplo",
+    apgar1: "7", apgar5: "9", tutor: "Mariana Gómez Ruiz", telefono: "000 555 6666",
+    perinatales: "Nacimiento a las 34 semanas de gestación por cesárea. Peso 2100 g, longitud 44 cm, perímetro cefálico 31 cm. Apgar 7/9.",
+    hospital: { servicio: "UCIN", cama: "3", ingreso: nacRn },
+  });
+  await sembrarRegistro(rn, "somatometria", { ...autor, fecha: `${nacRn}T11:35:00.000Z`, peso: "2.100", talla: "44", pc: "31", notas: "Medidas al nacer" }, 6);
+  await documento(rn, "nacimiento", "Nota de nacimiento", { fecha: nacRn, hora: "04:35", lugar: "Hospital de ejemplo", via: "Cesárea", indicacion: "Preeclampsia materna", madre: "Mariana Gómez Ruiz", sexo: "Masculino", semanas: "34", apgar1: "7", apgar5: "9", silverman: "2", peso: "2100", talla: "44", pc: "31", reanimacion: "Pasos iniciales; CPAP por quejido.", plan: "Ingreso a UCIN.", pronostico: "Reservado a evolución" }, 6, [{ c: "P073", d: "Otros recién nacidos pretérmino" }]);
+  await documento(rn, "ingreso", "Nota de ingreso hospitalario", { fecha: nacRn, hora: "05:10", servicio: "UCIN", cama: "3", signos: "FC 160, FR 64, Temp 36.4 °C, SatO₂ 92% con CPAP", resumen: "Recién nacido pretérmino de 34 semanas con dificultad respiratoria leve.", tratamiento: "CPAP 5 cmH₂O, ayuno, soluciones.", pronostico: "Reservado a evolución" }, 6, [{ c: "P073", d: "Otros recién nacidos pretérmino" }, { c: "P221", d: "Taquipnea transitoria del recién nacido" }]);
+  await documento(rn, "evolucion_hosp", "Nota de evolución hospitalaria", { fecha: fechaIso(1), hora: "08:00", dia_estancia: "6", cama: "3", evolucion: "Sin apoyo ventilatorio desde ayer. Tolera vía oral.", tratamiento: "Leche materna 20 ml cada 3 horas.", pronostico: "Bueno" }, 1, [{ c: "P073", d: "Otros recién nacidos pretérmino" }]);
+  await signos(rn, 0, { peso: "2.080", fc: "152", fr: "48", temperatura: "36.8", sat: "96" });
+  await vacuna(rn, "hepatitis_b", "Hepatitis B", 1, 6);
+
+  // Recién nacida de término, ya en casa.
+  const sofia = await sembrarPaciente({
+    nombres: "Sofía", apellido1: "Lara", apellido2: "Díaz", nacimiento: fechaIso(10), sexo: "F", semanas: "39", peso_nacer: "3.250", talla_nacer: "50",
+    hora_nacimiento: "13:20", via_nacimiento: "Parto eutócico", apgar1: "8", apgar5: "9", tutor: "Daniela Díaz", telefono: "000 777 8888",
+    egresos: [{ servicio: "Alojamiento conjunto", cama: "12", ingreso: fechaIso(10), egreso: fechaIso(8), motivo: "Alta por buena evolución" }],
+  });
+  await sembrarRegistro(sofia, "somatometria", { ...autor, fecha: `${fechaIso(10)}T20:20:00.000Z`, peso: "3.250", talla: "50", pc: "34.5", notas: "Medidas al nacer" }, 10);
+  await vacuna(sofia, "bcg", "BCG", 1, 9);
+  await vacuna(sofia, "hepatitis_b", "Hepatitis B", 1, 10);
+
+  // Agenda de hoy, mañana y días anteriores: se cifra igual que en el servidor real.
+  async function cita(dia, datos) {
+    const id = cripto.nuevoId();
+    citas.push({ id, dia, cifrado: await cripto.cifrarJson(llave, datos, cripto.contexto(ID_CONSULTORIO, "cita", id)), creado_en: dias(1), actualizado_en: dias(1), eliminado_en: null });
+  }
+  const pagado = (hace, metodo, monto = 900) => ({ estado: "pagado", metodo, monto, referencia: `REF-${1000 + hace}`, fecha: dias(hace) });
+  await cita(fechaIso(0), { paciente_id: valeria, nombre: "Valeria Mendoza Ruiz", tutor: "Andrea Ruiz", telefono: "000 333 4444", tipo: "Consulta subsecuente", hora: "10:00", duracion: 30, costo: 900, estado: "confirmada", pago: pagado(1, "Mercado Pago") });
+  await cita(fechaIso(0), { paciente_id: mateo, nombre: "Mateo Castro Núñez", tutor: "Lucía Núñez", telefono: "000 111 2222", tipo: "Seguimiento de prematuro", hora: "11:30", duracion: 30, costo: 900, estado: "pendiente", pago: { estado: "pendiente" } });
+  await cita(fechaIso(0), { paciente_id: null, nombre: "Bebé de Laura Méndez", tutor: "Laura Méndez", telefono: "000 999 0000", tipo: "Primera consulta de recién nacido", hora: "17:00", duracion: 45, costo: 1100, estado: "pendiente", pago: { estado: "pendiente" } });
+  await cita(fechaIso(-1), { paciente_id: sofia, nombre: "Sofía Lara Díaz", tutor: "Daniela Díaz", telefono: "000 777 8888", tipo: "Primera consulta de recién nacido", hora: "09:30", duracion: 45, costo: 1100, estado: "confirmada", pago: { estado: "pendiente" } });
+  await cita(fechaIso(-1), { paciente_id: null, nombre: "Regina Soto Ibarra", tutor: "Responsable de ejemplo", telefono: "000 222 3333", tipo: "Control de niño sano", hora: "12:00", duracion: 30, costo: 900, estado: "pendiente", pago: { estado: "pendiente" } });
+  await cita(fechaIso(1), { paciente_id: null, nombre: "Camila Rojas León", tutor: "Responsable de ejemplo", telefono: "000 444 5555", tipo: "Vacunación", hora: "16:00", duracion: 20, costo: 600, estado: "atendida", pago: { estado: "pendiente" } });
+  await cita(fechaIso(3), { paciente_id: null, nombre: "Diego Salas Ortega", tutor: "Responsable de ejemplo", telefono: "000 666 7777", tipo: "Consulta por enfermedad", hora: "18:00", duracion: 30, costo: 900, estado: "atendida", pago: pagado(3, "Efectivo") });
+  await cita(fechaIso(6), { paciente_id: mateo, nombre: "Mateo Castro Núñez", tutor: "Lucía Núñez", telefono: "000 111 2222", tipo: "Control de niño sano", hora: "10:30", duracion: 30, costo: 900, estado: "atendida", seguimiento: dias(5), pago: pagado(6, "Transferencia") });
 
   registrarBitacora("cuenta_pagada", dias(120));
   registrarBitacora("marca_actualizada", dias(119));
@@ -228,6 +323,53 @@ export async function crearServidorDemo() {
         return { ok: true };
       },
     ],
+    [
+      "GET",
+      /^\/api\/citas\?(.*)$/,
+      ([consulta]) => {
+        const q = new URLSearchParams(consulta);
+        const desde = q.get("desde");
+        const hasta = q.get("hasta");
+        return { citas: citas.filter((c) => !c.eliminado_en && c.dia >= desde && c.dia <= hasta).map(({ eliminado_en, ...c }) => c) };
+      },
+    ],
+    [
+      "POST",
+      /^\/api\/citas$/,
+      (_, c) => {
+        const ahora = new Date().toISOString();
+        const fila = { id: c.id, dia: c.dia, cifrado: c.cifrado, creado_en: ahora, actualizado_en: ahora, eliminado_en: null };
+        citas.push(fila);
+        registrarBitacora("cita_creada");
+        const { eliminado_en, ...publico } = fila;
+        return { cita: publico };
+      },
+    ],
+    [
+      "PUT",
+      /^\/api\/citas\/([^/]+)$/,
+      ([id], c) => {
+        const fila = citas.find((x) => x.id === id && !x.eliminado_en);
+        if (!fila) throw new ErrorApi(404, "no_encontrado", "No encontramos esta cita.");
+        fila.dia = c.dia;
+        fila.cifrado = c.cifrado;
+        fila.actualizado_en = new Date().toISOString();
+        registrarBitacora("cita_actualizada");
+        const { eliminado_en, ...publico } = fila;
+        return { cita: publico };
+      },
+    ],
+    [
+      "DELETE",
+      /^\/api\/citas\/([^/]+)$/,
+      ([id]) => {
+        const fila = citas.find((x) => x.id === id && !x.eliminado_en);
+        if (!fila) throw new ErrorApi(404, "no_encontrado", "No encontramos esta cita.");
+        fila.eliminado_en = new Date().toISOString();
+        registrarBitacora("cita_eliminada");
+        return { ok: true };
+      },
+    ],
     ["POST", /^\/api\/familia$/, () => (registrarBitacora("enlace_familia_creado"), { ok: true })],
     ["GET", /^\/api\/bitacora$/, () => ({ internos: bitacora.slice(0, 200), soporte: bitacoraSoporte })],
     ["GET", /^\/api\/cuenta$/, () => ({ consultorio: resumen(), pagos, datos_fiscales: null })],
@@ -282,6 +424,6 @@ export async function crearServidorDemo() {
     tk,
     privadaSoporte,
     usuarioSoporte: { id: "agente", email: "agente@ejemplo.test", nombre: "Agente de ejemplo", rol: "administrador", debe_cambiar: false },
-    tablas: () => ({ pacientes, registros }),
+    tablas: () => ({ pacientes, registros, citas: citas.filter((c) => !c.eliminado_en) }),
   };
 }

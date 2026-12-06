@@ -178,7 +178,7 @@ try {
     c.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await pagina.click('#f-marca button[type="submit"]');
-  await pagina.waitForSelector('.barra img[alt^="Logo"]');
+  await pagina.waitForSelector('.nv-lateral img[alt^="Logo"]');
   comprobar(true, "el logo subido aparece en la barra del consultorio");
   await pagina.screenshot({ path: join(SALIDA, "04-marca.png"), fullPage: true });
 
@@ -253,6 +253,42 @@ try {
   await familia.context().close();
   await pagina.click('[data-accion="cerrar-dialogo"]');
 
+  console.log("Signos, vacunas y desarrollo");
+  await pagina.click(`a[href="#paciente/${pacienteId}/signos"]`);
+  await pagina.waitForSelector("#zona-paciente td");
+  comprobar((await pagina.textContent("#zona-paciente")).includes("38.1"), "los signos de la nota aparecen en la tabla de signos vitales");
+  await pagina.click(`a[href="#paciente/${pacienteId}/vacunas"]`);
+  await pagina.waitForSelector("text=BCG");
+  comprobar((await pagina.textContent("#zona-paciente")).includes("Hepatitis B"), "la cartilla muestra el esquema de vacunación");
+  await pagina.click(`a[href="#paciente/${pacienteId}/desarrollo"]`);
+  await pagina.waitForSelector("#zona-paciente form");
+  comprobar(true, "el plan Profesional abre la prueba EDI");
+
+  console.log("Agenda cifrada");
+  await pagina.click('nav a[href="#agenda"]');
+  await pagina.click('[data-accion="nueva-cita"]');
+  await pagina.selectOption("#cita-paciente", pacienteId);
+  await pagina.fill("#cita-telefono", "667 123 4567");
+  await pagina.fill("#cita-hora", "11:30");
+  await pagina.fill("#cita-nota", "Trae su cartilla de vacunación");
+  await pagina.click('#f-cita button[type="submit"]');
+  await pagina.waitForSelector('.nv-cita:has-text("Valeria Mendoza Ruiz")');
+  comprobar(true, "la cita se agenda y se vuelve a leer descifrada");
+  const respuestaCitas = await pagina.evaluate(async () => {
+    const hoy = new Date();
+    const texto = (f) => `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`;
+    const r = await fetch(`/api/citas?desde=${texto(new Date(hoy.getTime() - 86400000 * 8))}&hasta=${texto(new Date(hoy.getTime() + 86400000 * 8))}`);
+    return r.json();
+  });
+  const citaServidor = respuestaCitas.citas?.[0] ?? {};
+  comprobar(respuestaCitas.citas?.length === 1 && /^\d{4}-\d{2}-\d{2}$/.test(citaServidor.dia), "el servidor guarda el día de la cita");
+  comprobar(
+    Object.keys(citaServidor).sort().join(",") === "actualizado_en,cifrado,creado_en,dia,id" && !/Valeria|Mendoza|11:30|cartilla|4567/.test(citaServidor.cifrado),
+    "el servidor no ve paciente, hora, teléfono ni notas de la cita",
+  );
+  await pagina.screenshot({ path: join(SALIDA, "09b-agenda.png"), fullPage: true });
+  if (await pagina.isVisible("#nv-ventana[open]")) await pagina.click('#nv-ventana [data-accion="cerrar-ventana"]');
+
   console.log("Usuarios y roles");
   await pagina.click('a[href="#ajustes-marca"]');
   await pagina.click('a[href="#ajustes-usuarios"]');
@@ -277,7 +313,7 @@ try {
   await asistente.click('#f-cambiar button[type="submit"]');
   await asistente.waitForSelector("text=Valeria Mendoza Ruiz");
   comprobar(true, "el usuario adicional abre los datos del mismo consultorio con su propia contraseña");
-  await asistente.click("text=Valeria Mendoza Ruiz");
+  await asistente.click('a[href^="#paciente/"]:has-text("Valeria Mendoza Ruiz")');
   await asistente.waitForSelector("text=Las notas clínicas solo las consultan médicos");
   comprobar(!(await asistente.content()).includes(DIAGNOSTICO), "la asistente no ve el diagnóstico");
   comprobar((await asistente.locator('a[href^="#ajustes"]').count()) === 0, "la asistente no ve ajustes");

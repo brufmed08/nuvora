@@ -16,7 +16,10 @@ const { outputFiles } = await build({
 const js = outputFiles[0].text;
 const datos = (ruta, tipo) => `data:${tipo};base64,${readFileSync(ruta).toString("base64")}`;
 // En la página única no hay carpeta de imágenes ni de tipografías: se incrustan.
-const css = readFileSync("public/css/sigilo.css", "utf8").replace(/url\("\/fonts\/([^"]+)"\)/g, (_, f) => `url("${datos("public/fonts/" + f, "font/woff2")}")`);
+const css = (readFileSync("public/css/sigilo.css", "utf8") + "\n" + readFileSync("public/css/expediente.css", "utf8")).replace(
+  /url\("\/fonts\/([^"]+)"\)/g,
+  (_, f) => `url("${datos("public/fonts/" + f, "font/woff2")}")`,
+);
 const indice = readFileSync("public/index.html", "utf8");
 const imagenes = (t) => t.replace(/src="\/img\/([^"]+)"/g, (_, f) => `src="${datos("public/img/" + f, "image/png")}"`);
 const venta = /<div id="pagina-venta">([\s\S]*)<\/div>\s*<script type="module" src="\/js\/landing\.js">/.exec(indice)[1];
@@ -57,6 +60,7 @@ writeFileSync(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NUVORA: demostración</title>
 <link rel="stylesheet" href="/css/sigilo.css">
+<link rel="stylesheet" href="/css/expediente.css">
 </head>
 <body>
 ${cuerpo}

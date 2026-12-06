@@ -1,7 +1,17 @@
 // Catálogo de planes. Los precios están en centavos de peso e incluyen IVA.
 export type Plan = "esencial" | "profesional" | "clinica";
 export type Ciclo = "mensual" | "anual";
-export type Modulo = "notas" | "recetas" | "marca" | "exportar" | "bitacora" | "crecimiento" | "familia";
+export type Modulo =
+  | "notas"
+  | "recetas"
+  | "marca"
+  | "exportar"
+  | "bitacora"
+  | "agenda"
+  | "crecimiento"
+  | "familia"
+  | "pediatria"
+  | "hospital";
 
 export interface DefinicionPlan {
   nombre: string;
@@ -11,7 +21,10 @@ export interface DefinicionPlan {
   modulos: Modulo[];
 }
 
-const BASE: Modulo[] = ["notas", "recetas", "marca", "exportar", "bitacora"];
+// Agenda, signos vitales y somatometría van en todos los planes. Pediatría reúne EDI, vacunas y nacimientos;
+// hospital es el módulo de Hospital y UCIN.
+const BASE: Modulo[] = ["notas", "recetas", "marca", "exportar", "bitacora", "agenda"];
+const COMPLETO: Modulo[] = [...BASE, "crecimiento", "familia", "pediatria", "hospital"];
 
 export const PLANES: Record<Plan, DefinicionPlan> = {
   esencial: {
@@ -26,14 +39,14 @@ export const PLANES: Record<Plan, DefinicionPlan> = {
     precios: { mensual: 54900, anual: 549000 },
     medicos: 1,
     asistentes: 2,
-    modulos: [...BASE, "crecimiento", "familia"],
+    modulos: COMPLETO,
   },
   clinica: {
     nombre: "Clínica",
     precios: { mensual: 149000, anual: 1490000 },
     medicos: 5,
     asistentes: 5,
-    modulos: [...BASE, "crecimiento", "familia"],
+    modulos: COMPLETO,
   },
 };
 
